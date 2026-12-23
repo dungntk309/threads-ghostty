@@ -1,4 +1,5 @@
 const {read,advance,home}=require('./reader')
+const {gallery}=require('./features')
 const LOW=5, RESERVE=20, BATCH=12
 
 function identity(url){
@@ -10,7 +11,11 @@ function excludePrevious(feed){
 }
 function insert(feed,posts){
  for(const post of posts||[]){
-   if(!post.body||feed.items.has(post.url)||feed.excluded?.has(identity(post.url)))continue
+   // The length often arrives late. Filling it in does not move any line.
+   const known=feed.items.get(post.url)
+   if(known?.video===0&&post.video)known.video=post.video
+   if(!post.body&&!post.kind||feed.items.has(post.url)||feed.excluded?.has(identity(post.url)))continue
+   if(post.images)post.images=gallery(post.images)
    feed.items.set(post.url,post)
  }
 }
@@ -20,9 +25,14 @@ async function more(page,feed,valid,notify,{target=1,progress=()=>{},allowRefres
  feed.recovery=null
  const before=feed.items.size
  const added=()=>feed.items.size-before
+ // Posts skipped after a refresh still prove that the page is loading.
+ const seen=new Set()
+ let moved=false
  async function append(sample){
    const posts=sample??await read(page)
+   moved=false
    if(!valid()||!posts)return false
+   for(const post of posts)if(!seen.has(post.url)){seen.add(post.url);moved=true}
    const size=feed.items.size
    insert(feed,posts)
    if(size===feed.items.size)return false
@@ -34,7 +44,7 @@ async function more(page,feed,valid,notify,{target=1,progress=()=>{},allowRefres
  const combined=page.step&&feed.url===home&&target>1
  if(!combined)await append()
  let stalled=0,quiet=0
- for(let n=0;n<(target>1?32:14)&&valid()&&added()<target;n++){
+ for(let n=0;n<(target>1||feed.excluded?32:14)&&valid()&&added()<target;n++){
    const sample=combined?await page.step():null
    if(!valid())return
    if(combined&&!sample)break
@@ -43,12 +53,12 @@ async function more(page,feed,valid,notify,{target=1,progress=()=>{},allowRefres
    if(!valid())return
    if(!combined)await page.waitForTimeout(state?.bottom?550:180)
    if(!valid())return
-   const changed=await append(sample?.posts)
+   await append(sample?.posts)
    if(!valid()||added()>=target)return
    if(combined)await page.waitForTimeout(state?.bottom?500:60)
-   quiet=state?.hidden&&!changed?quiet+1:0
+   quiet=state?.hidden&&!moved?quiet+1:0
    if(quiet>=4)break
-   stalled=state?.bottom&&!changed?stalled+1:0
+   stalled=state?.bottom&&!moved?stalled+1:0
    if(stalled>=(state?.hidden?2:5)){
      if(!state.hidden){if(combined&&valid())await append();return}
      break
@@ -78,4 +88,22 @@ async function more(page,feed,valid,notify,{target=1,progress=()=>{},allowRefres
    if(!valid()||await append())return
  }
 }
-module.exports={more,LOW,RESERVE,BATCH,insert,excludePrevious}
+// Read immediately after navigation. Apple Events already take time, so
+// count that towards the polling interval, including on slower machines.
+async function firstComments(page,feed,valid,now=()=>performance.now()){
+ const start=now()
+ for(let i=0;i<24&&valid();i++){
+   const before=now()
+   const posts=await read(page)
+   if(!valid())return
+   insert(feed,posts)
+   const root=feed.items.has(feed.url)
+   if(feed.items.size>Number(root))return
+   const elapsed=now()-start
+   if(elapsed>=(root?3500:8400)||page.url().includes('/login'))return
+   const interval=elapsed<1000?160:elapsed<2500?300:600
+   const delay=interval-(now()-before)
+   if(delay>0&&i<23)await page.waitForTimeout(delay)
+ }
+}
+module.exports={firstComments,more,LOW,RESERVE,BATCH,insert,excludePrevious}

@@ -2,9 +2,20 @@ const exec=require('node:util').promisify(require('node:child_process').execFile
 const script=require('node:path').join(__dirname,'chrome.jxa')
 const {home,readDocument,advanceDocument}=require('./reader')
 const {refreshHidden}=require('./recovery')
+let bridge
+function useBridge(){bridge=require('./bridge')}
+function closeBridge(){bridge?.close();bridge=null}
 async function call(...args){
+ if(bridge)return bridge.send(args)
  try{
-   const res=await exec('/usr/bin/osascript',['-l','JavaScript',script,...args],{timeout:9000,maxBuffer:8*1024*1024})
+   // Keep private text out of process arguments and error messages.
+   const payload=args[0]==='fb'?args.pop():null
+   const task=exec('/usr/bin/osascript',['-l','JavaScript',script,...args],{timeout:9000,maxBuffer:8*1024*1024})
+   if(payload!=null){
+     task.child.stdin.on('error',()=>{})
+     task.child.stdin.end(payload)
+   }
+   const res=await task
    return res.stdout.trim()
  }catch(e){
    throw new Error((e.stderr||e.message).replace(/^.*execution error: (Error: )*/,'').trim())
@@ -47,6 +58,10 @@ async function connect(target=undefined){
        if(url&&url!==home){await send('back',url);url=home}
      })
    },
+   async watch(next){await send('watch',next)},
+   // Threads loads nothing in a background tab, so select the reading tab
+   // each time more content is needed, not only after a video.
+   async resume(){await send('resume')},
    url:()=>url,
    waitForTimeout:require('node:timers/promises').setTimeout,
    async step(){
@@ -70,4 +85,4 @@ async function connect(target=undefined){
  }
  return {async newPage(){return page},async close(){done=true;await page.back()}}
 }
-module.exports={connect,call,choose}
+module.exports={connect,call,choose,useBridge,closeBridge}

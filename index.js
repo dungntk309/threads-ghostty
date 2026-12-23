@@ -1,9 +1,20 @@
 #!/usr/bin/env node
 const {launch,read,home}=require('./reader')
-const {more,LOW,RESERVE,BATCH,insert,excludePrevious}=require('./paging')
+const {firstComments,more,LOW,RESERVE,BATCH,insert,excludePrevious}=require('./paging')
+const {keys,edit,oneLine}=require('./composer')
+const {readClipboard}=require('./clipboard')
 const wrap=require('wrap-ansi').default
 const input=process.stdin,out=process.stdout
-const {connect,choose}=require('./existing')
+const {connect,choose,call,useBridge,closeBridge}=require('./existing')
+const {branches,badge,updateInbox}=require('./features')
+const {view:messengerView}=require('./messenger-view')
+const {sync}=require('./history')
+const {pictures:pictureCache,original}=require('./pictures')
+const pictures=pictureCache(render,undefined,(src,max)=>current.page?.picture?.(src,max))
+const preview=require('./preview')
+const {pacer,screen}=require('./screen')
+const frame=pacer(render),display=screen()
+let images=false,badgeCount=0,notice='',noticeTimer,checking=false,watchTarget
 const modes=['facebook','threads','messenger']
 const labels=['Facebook','Threads','Messenger']
 let command,inbox,social,facebook,batchSize,brand
@@ -18,40 +29,83 @@ function setMode(mode){
 const invoked=require('node:path').basename(process.argv[1])
 setMode(modes.includes(invoked)?invoked:'threads')
 const sessions=new Map()
+const markedUnread=new Set()
+// Unsent text and picture per conversation. Memory only.
+const drafts=new Map()
+const keepDraft=f=>drafts.set(f.url,{draft:f.draft,file:f.file})
 let switching=false
 const separate=!social&&process.argv.includes('--separate')
 const arg=process.argv.slice(2).find(a=>a!=='--separate'&&a!=='--chrome')
 const clean=s=>s.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g,'')
 const paint=(code,s)=>'\x1b['+code+'m'+s+'\x1b[0m'
 let lastClick,ctx,closed=false,active=false,current,parent
-function feed(url){return {url,items:new Map(),pos:0,status:'Đang mở '+brand+'…',busy:false,queued:0,starts:[],limit:0}}
+function feed(url){return {url,folded:new Set(),items:new Map(),pos:0,status:'Đang mở '+brand+'…',busy:false,starts:[],limit:0}}
 function render(){
  if(closed)return
- const f=current,w=Math.max(8,Math.min(out.columns-6,82)),h=Math.max(1,out.rows-4)
+ frame.drawn()
+ const f=current
+ if(inbox)return renderMessenger(f)
+ const w=Math.max(8,Math.min(out.columns-6,82)),h=Math.max(1,out.rows-4)
  f.left=Math.max(0,Math.floor((out.columns-w-2)/2))
  f.right=f.left+w+2
  const pad=' '.repeat(f.left)
  const fit=s=>wrap(s,w,{hard:true}).split('\n')[0]
- const lines=[]
+ const lines=[],areas=[]
  f.starts=[]
  const original=parent&&(f.items.get(f.url)||parent.items.get(f.url))
- const replies=[...f.items.values()].filter(post=>post.url!==f.url)
- const posts=original?[original,...replies]:replies
- for(const post of posts){
+ const replies=f.preview||[...f.items.values()].filter(post=>post.url!==f.url)
+ const posts=original?[{post:original},...branches(replies,f.folded)]:replies.map(post=>({post}))
+ for(const {post,depth=0,children=0} of posts){
    if(!post.body)continue
    const root=post===original,reply=parent&&!root
-   const indent=reply?4:0
-   const rail=reply?paint('2','  │ '):''
+   const indent=reply?Math.min(w-4,4+3*depth):0
+   const prefix=reply?' '.repeat(indent-4):''
+   const rail=reply?paint('2',prefix+'  │ '):''
    const label=root?'  ·  Bài gốc':reply&&post.name===original?.name?'  ·  Tác giả':''
-   const start={line:lines.length,url:post.url}
+   const start={line:lines.length,url:post.url,children}
    f.starts.push(start)
-   const header=clean(post.name+'  '+post.time+label)
-   lines.push((reply?paint('2','  ╭ '):'')+paint(root?'1;35':'1;36',wrap(header,w-indent,{hard:true}).split('\n')[0]))
+   const marker=children?(f.folded.has(post.url)?'▸ ':'▾ ')+children+' · ':''
+   const header=marker+clean(post.name+'  '+post.time+label)
+   lines.push((reply?paint('2',prefix+'  ╭ '):'')+paint(root?'1;35':'1;36',wrap(header,w-indent,{hard:true}).split('\n')[0]))
    if(post.width!==w-indent){
      post.width=w-indent
      post.lines=wrap(clean(post.body),post.width,{hard:true}).split('\n')
    }
-   lines.push(...post.lines.map(line=>rail+line))
+   const long=!parent&&(post.lines.length>6||post.expandable)
+   const shown=long&&!post.expanded?post.lines.slice(0,6):post.lines
+   lines.push(...shown.map(line=>rail+line))
+   if(long){
+     start.expand=lines.length
+     lines.push(paint('1;36',post.expanded?'[ Thu gọn ]':'[ Xem thêm ]'))
+   }
+   if(post.image){
+     const from=lines.length,x1=f.left+3+indent
+     const all=post.images?.length?post.images:[post.image]
+     const name=all.length>1?'Ảnh 1/'+all.length:'Ảnh'
+     let cells
+     if(images&&!pictures.failed(post.image)){
+       const rows=Math.min(9,Math.max(2,Math.floor(h/2)),Math.max(2,Math.floor((w-indent)/4)))
+       const cols=Math.min(w-indent,rows*4)
+       cells=cols
+       areas.push({src:post.image,x:x1,line:from,cols,rows})
+       lines.push(...pictures.cells(post.image,cols,rows).map(row=>row&&' '.repeat(indent)+row))
+       if(all.length>1){
+         const label=('['+name+' · p để mở hết]').slice(0,w-indent)
+         cells=Math.max(cols,label.length)
+         lines.push(rail+paint('2',label))
+       }
+     }else{
+       const label=(images?'[Ảnh không tải được]':'['+name+' · Ctrl+P để hiện]').slice(0,w-indent)
+       cells=label.length
+       lines.push(rail+paint('2',label))
+     }
+     start.picture={all,from,to:lines.length,x1,x2:x1+cells-1}
+   }
+   if(post.video!=null){
+     start.video=lines.length
+     const time=post.video?' · '+Math.floor(post.video/60)+':'+String(post.video%60).padStart(2,'0'):''
+     lines.push(rail+paint('1;35',('[▶ Video'+time+' · o để xem]').slice(0,w-indent)))
+   }
    const metrics=[post.likes&&'♡ '+post.likes,post.replies&&'↩ '+post.replies].filter(Boolean)
    if(metrics.length)lines.push(rail+paint('2',clean(metrics.join('    ')).slice(0,w-indent)))
    start.end=lines.length
@@ -72,26 +126,40 @@ function render(){
    return paint('1;32',i===0||post.line===f.pos+i?'▶ ':'│ ')+line
  })
  while(view.length<h)view.push('')
- const title=parent?'← Quay lại   ·   '+clean(original?.name||'Bình luận'):brand+(inbox?'  ·  Xem trước':'  ·  Trang chủ')
+ const title=parent?'← Quay lại   ·   '+clean(original?.name||'Bình luận'):brand+'  ·  Trang chủ'
  const button=social?'[ Đọc lại ]':'[ ↻ Tải lại ]'
  const label=fit(title)
  f.reloadX=parent?null:f.left+Math.max(0,w-button.length)+1
  const heading=parent?paint('1',label):paint('1',label.slice(0,Math.max(0,w-button.length-1)).padEnd(Math.max(0,w-button.length)))+paint('1;36;7',button)
- const status=f.status || (parent ? 'Bình luận   ·   Esc quay lại' : f.starts.length+(inbox?' trò chuyện':' bài')+'   ·   Cuộn để xem thêm')
- const keys=inbox?'↑ ↓ Cuộn   j/k Chọn   r Đọc lại   q Thoát':parent?'Esc Quay lại   ↑ ↓ Cuộn   q Thoát':'Nhấp đúp hoặc Enter xem bình luận   j/k Chọn   q Thoát'
- let nav=''
+ const status=f.status||(parent?'Bình luận   ·   Esc quay lại':f.starts.length+' bài   ·   Cuộn để xem thêm')
+ const keys=parent?'Click ▾ để gọn nhánh   Esc Quay lại   Ctrl+P Ảnh   p Mở ảnh   o Video':'Enter Bình luận   x Thêm   Ctrl+P Ảnh   p Mở ảnh   o Video   j/k Chọn   q Thoát'
+ let nav='',col=0
+ const toggle=w>=14?(images?'[ Ảnh bật ]':'[ Ảnh tắt ]'):''
  f.tabs=[]
  if(!separate){
-   let col=0
    for(let i=0;i<modes.length;i++){
-     const title=(i+1)+' '+(w>=41?labels[i]:['FB','TH','MS'][i])
-     if(col+title.length>w)break
+     const total=Math.max(badgeCount,markedUnread.size)
+     const title=(i+1)+' '+(w-toggle.length>=41?labels[i]:['FB','TH','MS'][i])+(i===2&&total?' ('+total+')':'')
+     if(col+title.length+2>w-toggle.length)break
      f.tabs.push({start:f.left+1+col,end:f.left+col+title.length,key:String(i+1)})
      nav+=paint(command===modes[i]?'1;36':'2',title)+'  '
      col+=title.length+2
    }
  }
- out.write('\x1b[H'+[heading,nav,...view,paint('33',fit(status)),paint('2',fit(keys))].map(s=>'\x1b[2K'+pad+s).join('\r\n'))
+ if(toggle){
+   f.tabs.push({start:f.left+w-toggle.length+1,end:f.left+w,key:'\x10'})
+   nav+=' '.repeat(w-toggle.length-col)+paint(images?'1;32':'1;36',toggle)
+ }
+ const rows=[heading,nav,...view,paint('33',fit(notice||status)),paint('2',fit(keys))]
+ const visible=areas.filter(a=>pictures.inline?a.line<f.pos+h&&a.line+a.rows>f.pos:a.line>=f.pos&&a.line+a.rows<=f.pos+h).map(a=>({...a,y:3+a.line-f.pos}))
+ const seq=display.frame(rows.map(s=>pad+s),pictures.draw(visible))
+ if(seq)out.write(seq)
+}
+function renderMessenger(f){
+ if(!parent)for(const item of f.items.values())if(markedUnread.has(item.url))item.unread=true
+ const {rows,areas}=messengerView(f,parent,{cols:out.columns,rows:out.rows,notice,labels,clean,images,pictures})
+ const seq=display.frame(rows,pictures.draw(areas))
+ if(seq)out.write(seq)
 }
 function ahead(f){
  const end=f.pos+Math.max(1,out.rows-4)
@@ -135,12 +203,22 @@ async function load(f,first=false){
  const token=f.token=Symbol()
  let refill=false,paused=false
  f.busy=true
- f.status=first?(f.excluded?'Đang tìm bài chưa đọc…':'Đang mở '+brand+'…'):'Đang tải thêm…'
+ if(first&&f.url!==home){
+   const saved=parent?.comments?.get(f.url)
+   if(saved&&Date.now()-saved.time<60000)f.preview=saved.replies
+ }
+ f.status=f.preview?'Bình luận đã lưu · Đang cập nhật…':first&&f.url!==home?'Đang tải bình luận…':first?(f.excluded?'Đang tìm bài chưa đọc…':'Đang mở '+brand+'…'):'Đang tải thêm…'
  render()
  try{
    if(!f.page)f.page=await ctx.newPage()
    const p=f.page
-   if(first)await p.goto(f.url,{waitUntil:'domcontentloaded',timeout:25000})
+   await p.resume?.()
+   if(closed||token!==f.token)return
+   if(first){
+     if(facebook&&f.url!==home)await p.goto(f.url,{valid:()=>!closed&&token===f.token})
+     else await p.goto(f.url,{waitUntil:'domcontentloaded',timeout:25000})
+     if(closed||token!==f.token)return
+   }
    f.source=''
    f.hidden=false
    f.recovery=null
@@ -149,21 +227,27 @@ async function load(f,first=false){
      target:first?1:f.url===home&&!inbox?batchSize:1,
      allowRefresh:()=>!first&&!inbox&&ahead(f)<=(facebook?2:LOW),
      progress:added=>{
-       if(f.queued){f.pos+=f.queued;f.queued=0}
        f.status=inbox?'Đang đọc…':f.items.size+' bài  ·  +'+added+'  ·  Đang tải thêm…'
        if(current===f)render()
      }
    })
+   else if(f.url!==home){
+     await firstComments(p,f,()=>!closed&&token===f.token)
+     if(current===f&&parent&&token===f.token){
+       const cache=parent.comments??=new Map()
+       cache.delete(f.url)
+       const replies=[...f.items.values()].filter(post=>post.url!==f.url).slice(0,30)
+       if(replies.length)cache.set(f.url,{time:Date.now(),replies})
+       if(cache.size>8)cache.delete(cache.keys().next().value)
+     }
+   }
    else for(let i=0;i<14&&!closed&&token===f.token;i++){
-     await p.waitForTimeout(400)
+     if(i)await p.waitForTimeout(i<4?160:450)
      if(token!==f.token)return
      const posts=(await read(p))||[]
      if(token!==f.token)return
      insert(f,posts)
-     if(f.items.size>count){
-       if(first&&f.url!==home&&f.items.size===1&&f.items.has(f.url)&&i<5)continue
-       break
-     }
+     if(f.items.size>count)break
      if(facebook&&f.url===home&&i%2===1){
        f.hidden=!!(await p.advance())?.hidden
        if(f.hidden)break
@@ -197,7 +281,8 @@ async function load(f,first=false){
    f.status=clean((e.stderr||e.message).split("\n")[0])
  }finally{
    if(token===f.token){
-     f.busy=false;f.queued=0
+     f.preview=null
+     f.busy=false
      if(current===f){
        if(paused)waitForFeed(f,token)
        render()
@@ -213,7 +298,6 @@ async function switchTo(next){
  const prior=command
  const old=parent||current
  current.token=null
- current.queued=0
  current.busy=false
  current.status='Đang chuyển sang '+labels[modes.indexOf(next)]+'…'
  render()
@@ -239,6 +323,7 @@ async function switchTo(next){
    if(closed)return
    if(sessions.has(prior)&&ctx===sessions.get(prior).ctx)sessions.get(prior).feed=old
    setMode(next)
+   notice=''
    ctx=session.ctx
    current=session.feed
    current.status=''
@@ -265,14 +350,341 @@ async function switchTo(next){
 async function quit(){
  if(closed)return
  closed=true
+ preview.clear()
  if(active){
    input.setRawMode(false); input.pause()
-   out.write('\x1b[?1000l\x1b[?1006l\x1b[?25h\x1b[?1049l')
+   out.write(pictures.clear()+'\x1b[?2004l\x1b[?1000l\x1b[?1006l\x1b[?25h\x1b[?1049l')
+   if(pictures.inline&&images)await new Promise(done=>setTimeout(done,60))
+   pictures.restore()
+   pictures.clicks(false)
  }
  await ctx?.close().catch(()=>{})
+ closeBridge()
 }
-function key(k){
- if(k==='q'||k==='\x03')return quit()
+function notifyInbox(text){
+ notice=text
+ clearTimeout(noticeTimer)
+ noticeTimer=setTimeout(()=>{notice='';render()},4200).unref()
+}
+async function pollInbox(){
+ if(checking||closed||switching||!ctx||current.sending)return
+ checking=true
+ const f=parent||current
+ try{
+   if(inbox){
+     if(!f.page||f.busy)return
+     const items=await f.page.read()
+     if(closed||switching||!inbox||f!==(parent||current)||f.busy)return
+     const changed=updateInbox(f,items,current.chat?current.url:null)
+     if(!items.length)return
+     badgeCount=[...f.items.values()].filter(p=>p.unread).length
+     if(changed.length)notifyInbox('Tin mới · '+clean(changed[0].name))
+     render()
+   }else{
+     if(facebook)watchTarget=sessions.get('facebook')?.target||watchTarget
+     if(!watchTarget)watchTarget=JSON.parse(await call('findFB'))
+     if(!watchTarget||closed||switching||inbox)return
+     const n=JSON.parse(await call('fb',...watchTarget,`JSON.stringify((${badge})())`))
+     if(closed||switching||inbox||n==null||n===badgeCount)return
+     if(n>badgeCount)notifyInbox('Messenger · Có tin chưa đọc · Nhấn 3 để xem')
+     badgeCount=n
+     render()
+   }
+ }catch{watchTarget=null}
+ finally{checking=false}
+}
+function openChat(f,url){
+ const item=f.items.get(url)
+ if(!item)return
+ markedUnread.delete(url)
+ item.unread=false
+ f.selected=url
+ f.token=null
+ f.busy=false
+ f.status=''
+ parent=f
+ current=feed(url)
+ current.chat=item.name
+ Object.assign(current,drafts.get(url)||{draft:'',file:null})
+ // Focus at once, so early typing is text instead of shortcuts.
+ current.composing=true
+ current.page=f.page
+ lastClick=null
+ return refreshChat(current,true)
+}
+async function expandPost(f,post){
+ if(!post||post.expanding)return
+ if(post.expandable&&!f.page.expand){
+   f.selected=post.url
+   return key('\r')
+ }
+ if(post.expandable&&!post.expanded&&f.page.expand){
+   post.expanding=true
+   try{
+     const body=await f.page.expand(post.url)
+     if(!body||body===post.body){
+       if(current===f){f.selected=post.url;return key('\r')}
+       return
+     }
+     post.body=body;post.width=null;post.expandable=false
+   }catch{f.status='Chưa mở được bài. Nhấn Enter để xem.';return}
+   finally{post.expanding=false;render()}
+ }
+ post.expanded=!post.expanded
+ if(current===f)render()
+}
+async function watch(f,post){
+ // Videos can load after a post was read, so allow posts without a label.
+ if(!post)return
+ if(!f.page?.watch)f.status='Chế độ này chưa mở được video.'
+ else{
+   if(!parent){
+     // Stop loading, otherwise the page could scroll away from the video.
+     f.token=null;f.busy=false
+     clearTimeout(f.wake)
+   }
+   f.status='Đang mở bài trong Chrome…'
+   render()
+   try{
+     await f.page.watch(post.url)
+     f.status='Đã mở trong Chrome · Quay lại đây để đọc tiếp'
+   }catch(e){f.status=clean(e.message.split('\n')[0])}
+ }
+ if(current===f)render()
+}
+// Keep the same message at the top of the screen when lines are added above it.
+function holdPlace(f){
+ const first=f.starts.find(s=>s.end>f.pos)
+ if(first)f.anchor={url:first.url,offset:f.pos-first.line}
+}
+// Keep two screens of older messages ready above the visible part.
+const LOADING='Đang tải tin cũ hơn…'
+async function loadOlder(f){
+ const wanted=()=>current===f&&!closed&&!switching&&f.pos<=2*f.height
+ if(f.older||f.busy||!wanted()||!f.items.size||Date.now()<(f.olderAt||0))return
+ f.older=true
+ const count=f.items.size
+ let failed=''
+ const atTop=()=>f.pos<=3&&f.limit>0
+ if(atTop()){f.status=LOADING;render()}
+ try{
+   await f.page.olderChat(posts=>{
+     if(current!==f||closed||switching)return false
+     const bottom=f.pos===f.limit
+     if(sync(f,posts,true)){
+       if(bottom)f.bottom=true
+       else holdPlace(f)
+       render()
+     }
+     return !f.busy
+   })
+   if(f.items.size===count)failed='Chưa thấy tin cũ hơn. Cuộn lên để thử lại.'
+ }catch{failed='Chưa tải được tin cũ. Cuộn lên để thử lại.'}
+ f.older=false
+ if(f.status===LOADING)f.status=''
+ if(failed){
+   f.olderAt=Date.now()+4000
+   if(atTop())f.status=failed
+ }
+ if(current===f)render()
+ if(!failed)loadOlder(f)
+}
+async function pollChat(){
+ const f=current
+ if(!f?.chat||closed||switching||f.busy||f.polling||f.older||!f.writable)return
+ f.polling=true
+ try{
+   const result=await f.page.readChat()
+   if(f!==current||closed||switching||f.busy||!result?.writable)return
+   if(f.status.startsWith('Tạm mất kết nối')){f.status='Đã kết nối lại';render()}
+   const bottom=f.pos===f.limit
+   if(!sync(f,result.posts))return
+   if(bottom)f.bottom=true
+   else holdPlace(f)
+   f.status=f.bottom?'Đã cập nhật':'Hội thoại đã thay đổi · G để đến cuối'
+   render()
+ }catch{
+   if(current===f&&!f.busy&&!switching){
+     f.status='Tạm mất kết nối · Đang thử đọc lại…'
+     render()
+   }
+ }finally{f.polling=false}
+}
+async function refreshChat(f,open=false,message=null,file=null){
+ const sent=message!==null
+ if(f.busy)return
+ f.busy=true
+ f.status=sent?(file?'Đang gửi hình…':'Đang gửi…'):'Đang đọc hội thoại…'
+ render()
+ try{
+   if(open)await f.page.openChat(f.url)
+   if(sent)await f.page.sendChat(f.url,message,file)
+   for(let i=0;i<16&&current===f&&!closed&&!switching;i++){
+     const result=await f.page.readChat()
+     if(result&&(i>=10||result.posts.length&&result.writable)){
+       if(open)f.items.clear()
+       sync(f,result.posts)
+       f.bottom=true
+       f.writable=result.writable
+       if(!result.writable)f.composing=false
+       f.status=(sent?'Đã bấm gửi · ':'')+(result.writable?(f.items.size?'Tự cập nhật':'Chưa thấy tin nhắn chữ.'):'Không thấy ô soạn. Kiểm tra Chrome.')
+       return
+     }
+     await f.page.waitForTimeout(450)
+   }
+   f.status='Chưa tải được chat. Kiểm tra đăng nhập hoặc PIN Messenger rồi nhấn r.'
+ }catch(e){
+   if(sent&&e.unsent){
+     // Keep anything typed while this message was being sent.
+     f.draft=[message,f.draft].filter(Boolean).join(' ')
+     f.file||=file
+     keepDraft(f)
+     f.composing=true
+     f.composeError=e.message
+     f.status='Chưa gửi'
+     return
+   }
+   f.status=sent?'Kiểm tra Chrome trước khi gửi lại. '+clean(e.message.split('\n')[0]):'Chưa đọc được hội thoại. Kiểm tra Chrome rồi nhấn r.'
+ }finally{
+   f.busy=false;f.sending=false
+   if(open&&!f.writable)f.composing=false
+   if(current===f){render();if(open&&f.writable)loadOlder(f)}
+ }
+}
+// 1.2 lines per wheel event. Carry the remainder in fifths of a line.
+let fifths=0
+function wheel(direction){
+ if(fifths*direction<0)fifths=0
+ fifths+=direction*6
+ const lines=Math.trunc(fifths/5)
+ fifths-=lines*5
+ return lines
+}
+function toggleImages(f){
+ images=!images
+ try{if(images)pictures.enable()}
+ catch{images=false;f.status='tmux chưa cho hiện ảnh. Kiểm tra allow-passthrough.'}
+ // Turning pictures off and on again also resends them after a reattach.
+ if(!images)out.write(pictures.clear())
+ // Extra picture rows should not push the newest message out of view.
+ if(f.chat)f.bottom=f.pos===f.limit
+ render()
+}
+// Takes the pictures of a post, one from a message, or a pasted one that is not sent yet.
+async function openPreview(f,target){
+ if(f.previewing)return
+ f.previewing=true
+ const status=f.status
+ f.status='Đang mở hình…'
+ render()
+ let failed=''
+ try{
+   const wanted=[target].flat()
+   const results=await Promise.allSettled(wanted.map(item=>item.data?{data:item.data,type:item.name.split('.').at(-1)}:
+     original(item,(src,max)=>f.page.picture(src,max))))
+   if(closed)return
+   const ready=results.filter(r=>r.status==='fulfilled').map(r=>r.value)
+   if(!ready.length)throw Error('image')
+   await preview.show(ready)
+   if(ready.length<wanted.length)notifyInbox('Chỉ mở được '+ready.length+'/'+wanted.length+' ảnh.')
+ }catch{failed='Không mở được hình. Nhấn r '+(f.chat?'khi không soạn ':'')+'để đọc lại rồi thử lại.'}
+ finally{
+   f.previewing=false
+   if(f.status==='Đang mở hình…')f.status=failed||status
+   if(current===f)render()
+ }
+}
+// The picture stays in this process until the message is sent.
+async function pasteImage(f){
+ if(f.pasting||f.sending||!f.busy&&!f.writable)return
+ f.pasting=true
+ f.composing=true
+ f.composeError=''
+ f.status='Đang đọc clipboard…'
+ render()
+ try{
+   const {file,text}=await readClipboard()
+   if(file)f.file=file
+   else if(text)f.draft+=oneLine(text)
+   else f.composeError='Clipboard không có hình.'
+   keepDraft(f)
+ }catch(e){f.composeError=clean(e.message.split('\n')[0])}
+ finally{
+   f.pasting=false
+   if(f.status==='Đang đọc clipboard…')f.status=''
+   if(current===f)render()
+ }
+}
+function compose(f){
+ if(f.busy||!f.writable)return
+ notice=''
+ f.status=''
+ f.composing=true
+ render()
+}
+function messengerMouse(f,button,x,y){
+ const target=f.hits?.find(t=>x>=t.x1&&x<=t.x2&&y>=t.y1&&y<=t.y2)
+ if(button>=64){
+   if(!target?.side)return false
+   parent.sideStart+=button===64?-1:1
+   frame.request()
+   return true
+ }
+ if(button||f.sending)return true
+ if(target?.edit){key(target.key);return true}
+ if(target?.preview){openPreview(f,target.preview);return true}
+ if(target?.images){toggleImages(f);return true}
+ if(target?.compose){compose(f);return true}
+ if(target?.idle)return true
+ // Any click outside the composer leaves it. The draft stays.
+ if(f.composing){f.composing=false;render()}
+ if(target?.key)key(target.key)
+ else if(target?.open){if(target.open!==f.url&&!f.busy)openChat(parent,target.open)}
+ else if(target?.select){
+   const now=performance.now()
+   const twice=lastClick?.url===target.select&&now-lastClick.time<=500&&Math.abs(lastClick.x-x)<=2&&Math.abs(lastClick.y-y)<=1
+   f.selected=target.select
+   lastClick={url:target.select,x,y,time:now}
+   if(twice)key('\r')
+   else render()
+ }else lastClick=null
+ return true
+}
+function key(k,pasted=false){
+ // Other keys need current positions, so finish any pending scroll frame.
+ const rolling=!pasted&&/^\x1b\[(?:[AB]$|<6[45];)/.test(k)
+ if(!rolling)frame.flush()
+ if(pasted){
+   if(current.composing){current.draft+=k;keepDraft(current);render()}
+   return
+ }
+ if(k==='\x03')return quit()
+ if(inbox&&!switching){
+   const mouse=k.match(/^\x1b\[<(\d+);(\d+);(\d+)([Mm])$/)
+   if(mouse&&(mouse[4]==='m'||messengerMouse(current,+mouse[1],+mouse[2],+mouse[3])))return
+ }
+ if(k==='\x10'&&(current.chat||!inbox&&!switching))return toggleImages(current)
+ if(current.chat&&k==='\x16')return pasteImage(current)
+ // With nothing typed, one Esc goes straight back to the list.
+ if(current.composing&&!current.draft&&!current.file&&k==='\x1b')current.composing=false
+ // Scrolling keeps working while a message is being written.
+ if(current.composing&&!/^\x1b\[(?:[AB]$|[56]~|<6[45];)/.test(k)){
+   if(!k.startsWith('\x1b['))current.composeError=''
+   const f=current
+   if(k==='\r'&&(f.pasting||f.busy||!f.writable))return
+   const message=edit(f,k)
+   if(message!=null){
+     const {file}=f
+     f.sending=true
+     f.draft='';f.file=null
+     drafts.delete(f.url)
+     return refreshChat(f,false,message,file)
+   }
+   keepDraft(f)
+   return render()
+ }
+ if(current.chat&&current.busy&&current.sending)return
+ if(k==='q')return quit()
  if(closed||switching)return
  if(!separate&&/^[123]$/.test(k))return switchTo(modes[Number(k)-1])
  const f=current
@@ -284,12 +696,37 @@ function key(k){
    return
  }
  if(!ctx)return
+ if(k==='v'&&(!inbox||f.chat))return toggleImages(f)
+ if(k==='u'&&inbox&&!parent){
+   const item=f.items.get(f.selected)
+   if(item){
+     item.unread=!item.unread
+     if(item.unread)markedUnread.add(item.url)
+     else markedUnread.delete(item.url)
+     badgeCount=[...f.items.values()].filter(p=>p.unread).length
+     f.status=item.unread?'Đã đánh dấu chưa đọc trong Ghostty':'Đã bỏ dấu chưa đọc'
+     render()
+   }
+   return
+ }
+ if(k==='x'&&!inbox&&!parent){
+   const selected=f.starts.find(p=>p.url===f.selected)
+   return selected?.expand!=null?expandPost(f,f.items.get(f.selected)):key('\r')
+ }
+ if(k==='p'&&!inbox){
+   const picture=f.starts.find(s=>s.url===f.selected)?.picture
+   if(picture)return openPreview(f,picture.all)
+   notifyInbox('Bài đang chọn không có ảnh.')
+   return render()
+ }
+ if(k==='o'&&!inbox)return watch(f,f.items.get(f.selected)||parent?.items.get(f.selected))
  if(k==='\x1b'||k==='\x1b[D'||k==='b'){
    if(parent){
      lastClick=null
      f.token=null
      current=parent;parent=null
-     if(separate)f.page?.close().catch(()=>{})
+     if(f.chat)f.page.leaveChat().catch(()=>{})
+     else if(separate)f.page?.close().catch(()=>{})
      else f.page.back().catch(()=>{})
      render()
      prefetch(current)
@@ -297,6 +734,10 @@ function key(k){
    return
  }
  if(!f.page)return
+ if(f.chat){
+   if(k==='r')return refreshChat(f)
+   if(k==='i'||k==='\t')return compose(f)
+ }
  if(k==='r'&&(!f.busy||f.items.size)){
    f.token=null
    f.busy=false
@@ -315,6 +756,27 @@ function key(k){
    const line=f.pos+y-3
    const hit=y>=3&&y<=out.rows-2&&x>left&&x<=f.right&&f.starts.find(s=>line>=s.line&&line<s.end)
    if(!hit){lastClick=null;return}
+   const picture=hit.picture
+   if(picture&&line>=picture.from&&line<picture.to&&x>=picture.x1&&x<=picture.x2){
+     lastClick=null
+     f.selected=hit.url
+     return openPreview(f,picture.all)
+   }
+   if(hit.video===line){
+     lastClick=null
+     f.selected=hit.url
+     return watch(f,f.items.get(hit.url)||parent?.items.get(hit.url))
+   }
+   if(hit.expand===line){
+     lastClick=null
+     return expandPost(f,f.items.get(hit.url))
+   }
+   if(hit.children&&line===hit.line){
+     if(f.folded.has(hit.url))f.folded.delete(hit.url)
+     else f.folded.add(hit.url)
+     f.selected=hit.url
+     return render()
+   }
    const now=performance.now()
    const twice=lastClick?.url===hit.url&&now-lastClick.time<=500&&Math.abs(lastClick.x-x)<=2&&Math.abs(lastClick.y-y)<=1
    f.selected=hit.url
@@ -325,12 +787,13 @@ function key(k){
  }
  if(k.endsWith('m')&&k.startsWith('\x1b[<'))return
  lastClick=null
- if(k==='\r'&&!parent&&!inbox){
+ if(k==='\r'&&!parent){
    const item=f.starts.find(x=>x.url===f.selected)
    if(item){
+     if(inbox){f.sideStart=null;return openChat(f,item.url)}
      parent=f;current=feed(item.url)
      if(!separate){
-       f.token=null;f.busy=false;f.queued=0;f.status=''
+       f.token=null;f.busy=false;f.status=''
        current.page=f.page
      }
      load(current,true)
@@ -339,7 +802,15 @@ function key(k){
  }
  const step=Math.max(1,out.rows-6)
  const d={'\x1b[A':-1,'\x1b[B':1,' ':step}
- if(k==='j'||k==='k'){
+ if(inbox&&!f.chat&&/^(?:[jkgG]|\x1b\[[AB])$/.test(k)){
+   const index=f.starts.findIndex(x=>x.url===f.selected)
+   const next=k==='g'?f.starts[0]:k==='G'?f.starts.at(-1):f.starts[index+(k==='j'||k==='\x1b[B'?1:-1)]
+   if(next){
+     f.selected=next.url
+     if(next.line<f.pos)f.pos=next.line
+     else if(next.end>f.pos+f.height)f.pos=next.end-f.height
+   }
+ } else if(k==='j'||k==='k'){
    const index=f.starts.findIndex(x=>x.url===f.selected)
    const next=f.starts[index+(k==='j'?1:-1)]
    if(next){f.selected=next.url;f.pos=next.line}
@@ -348,16 +819,23 @@ function key(k){
  else if(k==='\x1b[6~')f.pos+=step
  else if(k==='\x1b[5~')f.pos-=step
  else if(k in d)f.pos+=d[k]
- else if(/^\x1b\[<6[45];/.test(k))f.pos+=k.startsWith('\x1b[<64;')?-3:3
+ else if(/^\x1b\[<6[45];/.test(k))f.pos+=wheel(k.startsWith('\x1b[<64;')?-1:1)
  else return
- const extra=Math.max(0,f.pos-f.limit)
- if(k!=='j'&&k!=='k')f.selected=null
- render()
+ f.pos=Math.max(0,Math.min(f.pos,f.limit))
+ if(k!=='j'&&k!=='k'&&!inbox)f.selected=null
+ if(rolling)frame.request()
+ else render()
+ if(f.chat){
+   const up=k==='g'||k==='k'||k==='\x1b[A'||k==='\x1b[5~'||k.startsWith('\x1b[<64;')
+   // Start before the top, so that scrolling does not stop there.
+   if(up)loadOlder(f)
+   return
+ }
+ if(f.preview)return
  const down=k==='G'||k==='j'||k===' '||k==='\x1b[B'||k==='\x1b[6~'||k.startsWith('\x1b[<65;')
- if(!down){f.queued=0;f.retryPending=false}
+ if(!down)f.retryPending=false
  else if(!inbox&&f.url===home?ahead(f)<=(facebook?2:LOW):f.limit-f.pos<out.rows){
    if(!inbox&&!parent)f.retryPending=true
-   if(f.starts.length)f.queued=Math.min(6,f.queued+extra)
    if(!f.busy)load(f)
  }
 }
@@ -374,10 +852,17 @@ async function main(){
  if(arg||!input.isTTY||!out.isTTY)return console.log('threads  •  Đọc trong Ghostty\nthreads chrome  •  Khởi động Chrome để đọc khi cửa sổ bị che\nthreads login  •  Hướng dẫn đăng nhập\nthreads --separate  •  Dùng hồ sơ riêng')
  current=feed(home)
  input.setRawMode(true);active=true
- out.write('\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h')
+ pictures.clicks(true)
+ try{preview.sweep()}catch{}
+ out.write('\x1b[?1049h\x1b[?25l\x1b[?2004h\x1b[?1000h\x1b[?1006h')
  input.setEncoding('utf8')
- input.on('data',s=>{for(const k of s.match(/\x1b\[<?[\d;]*[A-Za-z~]|[\s\S]/g)||[])key(k)})
- out.on('resize',render)
+ input.on('data',keys(key))
+ if(!separate){
+   useBridge()
+   setInterval(pollChat,1800).unref()
+   setInterval(pollInbox,3000).unref()
+ }
+ out.on('resize',()=>{display.reset();render()})
  render()
  if(!separate)return switchTo(command)
  ctx=await launch()
@@ -386,4 +871,6 @@ async function main(){
 }
 process.on('SIGTERM',quit)
 process.on('SIGINT',quit)
+process.on('SIGHUP',quit)
+process.on('exit',preview.clear)
 main().catch(async e=>{await quit();console.error((e.stderr||e.message).split('\n')[0]);process.exitCode=1})

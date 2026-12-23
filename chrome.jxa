@@ -1,7 +1,5 @@
-function run(args) {
+function execute(args) {
   const [op,win,id,value]=args
-  ObjC.import('AppKit')
-  ObjC.import('ScriptingBridge')
   // Application('Google Chrome') may resolve to an unrelated test browser.
   const apps=$.NSRunningApplication.runningApplicationsWithBundleIdentifier('com.google.Chrome')
   if(!apps.count)throw Error('Hãy mở Chrome trước.')
@@ -18,10 +16,10 @@ function run(args) {
       if(win&&wid!==win)continue
       const raw=ws.objectWithID(Number(wid))
       if(get(raw,'mode')!=='normal')continue
-      windows.push({raw,wid,front:pid===front&&n===0,tabs:raw.valueForKey('tabs')})
+      windows.push({app,pid,raw,wid,front:pid===front&&n===0,tabs:raw.valueForKey('tabs')})
     }
   }
-  const social=op==='fb'||op==='findFB'||op==='selectFB'
+  const social=op==='fb'||op==='showFB'||op==='findFB'||op==='selectFB'
   const home=social?'https://www.facebook.com/':'https://www.threads.com/'
   const canonical=url=>String(url).split(/[?#]/)[0]
   const select=op==='select'||op==='selectFB'
@@ -48,12 +46,41 @@ function run(args) {
   const w=windows.find(w=>ObjC.deepUnwrap(w.tabs.valueForKey('id')).map(String).includes(id))
   if(!w)throw Error('Tab đã đóng hoặc Chrome vừa khởi động lại. Chọn lại ứng dụng bằng phím 1, 2 hoặc 3.')
   const raw=w.tabs.objectWithID(Number(id))
+  if(op==='showFB'){
+    if(!canonical(get(raw,'URL')).startsWith(home))throw Error('Tab Facebook đã đổi trang.')
+    const position=ObjC.deepUnwrap(w.tabs.valueForKey('id')).map(String).indexOf(id)+1
+    if(get(w.raw,'activeTabIndex')!==position)w.raw.setValueForKey($(position),'activeTabIndex')
+    if(get(w.raw,'minimized'))w.raw.setValueForKey($(false),'minimized')
+    w.raw.setValueForKey($(1),'index')
+    w.app.activate
+    return 'shown'
+  }
+  if(op==='watch'){
+    if(!/^https:\/\/www\.threads\.com\/@[\w.]+\/post\/[\w-]+\/?$/.test(value))throw Error('Liên kết bài viết không hợp lệ.')
+    // A new window leaves the tab used for reading where it is.
+    // A tab in this window keeps the same Chrome profile and login. A new
+    // window may use another profile. Use the process ID, not the app name.
+    const chrome=Application(w.pid)
+    const list=chrome.windows.byId(w.wid).tabs
+    list.push(chrome.Tab({url:value}))
+    w.raw.setValueForKey($(1),'index')
+    w.app.activate
+    return 'opened'
+  }
+  if(op==='resume'){
+    if(w.front)throw Error('Quay lại Ghostty rồi cuộn tiếp.')
+    const position=ObjC.deepUnwrap(w.tabs.valueForKey('id')).map(String).indexOf(id)+1
+    if(get(w.raw,'activeTabIndex')!==position)w.raw.setValueForKey($(position),'activeTabIndex')
+    return 'resumed'
+  }
   const t={execute:({javascript})=>ObjC.unwrap(raw.performSelectorWithObject('executeJavascript:',$(javascript)))}
   if(w.front&&String(get(w.tabs.objectAtIndex(get(w.raw,'activeTabIndex')-1),'id'))===id)throw Error('Quay lại Ghostty rồi cuộn tiếp.')
   const url=canonical(get(raw,'URL'))
   if(op==='fb'){
     if(!url.startsWith(home))throw Error('Tab Facebook đã đổi trang.')
-    return t.execute({javascript:value})
+    if(value!==undefined)return t.execute({javascript:value})
+    const data=$.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile
+    return t.execute({javascript:ObjC.unwrap($.NSString.alloc.initWithDataEncoding(data,$.NSUTF8StringEncoding))})
   }
   if(url!==home&&!/^https:\/\/www\.threads\.com\/@[\w.]+\/post\/[\w-]+\/?$/.test(url))throw Error('Tab Threads đã đổi trang.')
   if(op==='read')return t.execute({javascript:value})
@@ -65,4 +92,27 @@ function run(args) {
   if(op==='back' && url===value){t.execute({javascript:"history.back()"});return}
   if(op==='reload' && url===value){t.execute({javascript:"location.reload()"});return}
   throw Error('Tab Threads đã đổi trang.')
+}
+
+function run(args){
+  ObjC.import('AppKit')
+  ObjC.import('ScriptingBridge')
+  if(args[0]!=='serve')return execute(args)
+  const input=$.NSFileHandle.fileHandleWithStandardInput
+  const output=$.NSFileHandle.fileHandleWithStandardOutput
+  let buffer=''
+  while(true){
+    const chunk=input.availableData
+    if(!chunk.length)return
+    buffer+=ObjC.unwrap($.NSString.alloc.initWithDataEncoding(chunk,$.NSUTF8StringEncoding))
+    if(!buffer.endsWith('\n'))continue
+    let reply
+    try{
+      const data=$.NSData.alloc.initWithBase64EncodedStringOptions($(buffer.trim()),0)
+      const request=JSON.parse(ObjC.unwrap($.NSString.alloc.initWithDataEncoding(data,$.NSUTF8StringEncoding)))
+      reply={value:execute(request)}
+    }catch(e){reply={error:String(e.message||e)}}
+    buffer=''
+    output.writeData($(JSON.stringify(reply)+'\n').dataUsingEncoding($.NSUTF8StringEncoding))
+  }
 }

@@ -179,3 +179,57 @@ test('Chrome launcher distinguishes main Chrome from temporary profiles',()=>{
  assert.equal(status(temp+'\n'+chrome),'normal')
  assert.equal(status(chrome+flag+' --restore-last-session'),'enabled')
 })
+
+test('Facebook displays a ready comment without a timer or extra read',async()=>{
+ const {firstComments}=require('./paging')
+ const feed={url:'fb-1',items:new Map()}
+ let reads=0
+ await firstComments({social:true,read(){reads++;return [{url:'reply',body:'Hi'}]}},feed,()=>true)
+ assert.equal(reads,1)
+ assert.ok(feed.items.has('reply'))
+})
+
+test('Threads counts the Chrome round trip toward the delay and waits past the root',async()=>{
+ const {firstComments}=require('./paging')
+ const feed={url:home+'@a/post/1',items:new Map()}
+ const root={url:feed.url,body:'Post'}
+ let ms=0,reads=0
+ const page={url:()=>feed.url,evaluate(){
+   ms+=200
+   return ++reads===1?[root]:[root,{url:'reply',body:'Hi'}]
+ },waitForTimeout(n){ms+=n}}
+ await firstComments(page,feed,()=>true,()=>ms)
+ assert.equal(ms,400)
+ assert.equal(feed.items.size,2)
+})
+
+test('Fast empty reads are paced and cancellation discards stale comments',async()=>{
+ const {firstComments}=require('./paging')
+ const feed={url:'fb-1',items:new Map()}
+ let valid=true,ms=0
+ const page={url:()=>feed.url,social:true,read(){
+   if(!ms)return []
+   valid=false
+   return [{url:'late',body:'Hi'}]
+ },waitForTimeout(n){ms+=n}}
+ await firstComments(page,feed,()=>valid,()=>ms)
+ assert.equal(ms,160)
+ assert.equal(feed.items.size,0)
+})
+
+test('Skipped posts count as progress, so a hidden refresh scrolls past them',async()=>{
+ const {excludePrevious}=require('./paging')
+ const {page,feed,post}=fixture()
+ const old=Array.from({length:20},(_,i)=>post(home+'@a/post/'+i))
+ feed.items=new Map(old.map(p=>[p.url,p]))
+ const next={url:home,items:new Map(),excluded:excludePrevious(feed)}
+ const fresh=post(home+'@a/post/fresh')
+ let scrolls=0
+ page.evaluate=fn=>{
+   if(fn.toString().includes('scrollBy')){scrolls++;return {hidden:true,bottom:false}}
+   return [...old,fresh].slice(scrolls,scrolls+1)
+ }
+ await more(page,next,()=>true,()=>{})
+ assert.equal(page.reloads,0)
+ assert.deepEqual([...next.items.keys()],[fresh.url])
+})

@@ -1,6 +1,6 @@
 # Threads, Facebook và Messenger trong Ghostty
 
-Đọc bài và bình luận dạng chữ trên macOS bằng phiên Chrome đang đăng nhập. Ghostty ẩn ảnh, video và GIF. Messenger chỉ hiển thị danh sách trò chuyện và dòng xem trước.
+Đọc bài và bình luận dạng chữ trên macOS bằng phiên Chrome đang đăng nhập. Ghostty mặc định ẩn ảnh và video. Nhấn `Ctrl+P` để hiện ảnh bài viết. Messenger hỗ trợ xem danh sách, đọc hội thoại và gửi tin nhắn chữ.
 
 ## Bắt đầu nhanh
 
@@ -46,7 +46,7 @@ Các liên kết trỏ đến thư mục vừa tải. Giữ thư mục này sau 
 
 Để dùng phiên đăng nhập hiện tại, vào Chrome → **View → Developer → Allow JavaScript from Apple Events**. Quyền này áp dụng cho toàn trình duyệt. Nếu macOS hỏi quyền Automation khi chạy lệnh, kiểm tra ứng dụng yêu cầu là Ghostty và trình duyệt đích là Google Chrome.
 
-**Quyền riêng tư.** Trình đọc cuộn và chuyển trang trong tab Chrome có sẵn. Chrome vẫn có thể tải media. Nên dành riêng tab này cho việc đọc, tránh để bản nháp chưa lưu. Messenger chỉ mở bảng xem trước trên Facebook, không tự mở hội thoại hay gửi tin nhắn.
+**Quyền riêng tư.** Trình đọc cuộn và chuyển trang trong tab Chrome có sẵn. Chrome vẫn có thể tải media. Nên dành riêng tab này cho việc đọc, tránh để bản nháp chưa lưu. Mở một hội thoại có thể đánh dấu tin nhắn là đã đọc. Trong khung soạn Messenger, `Enter` gửi ngay, không hỏi lại.
 
 ### Cập nhật bản đã cài
 
@@ -70,9 +70,36 @@ Sau đó chạy lại lệnh đọc bạn muốn dùng.
 | `Esc` hoặc **← Quay lại** | Quay về vị trí bài gốc |
 | `r` hoặc nút ở góc trên bên phải | Làm mới theo từng ứng dụng |
 | `1` / `2` / `3` | Chuyển ứng dụng và giữ vị trí đọc trong phiên |
+| **Xem thêm** hoặc `x` | Mở bài dài. Bấm **Thu gọn** để trở về bản rút gọn |
+| Bấm tiêu đề có ▾ hoặc ▸ | Thu gọn hoặc mở nhánh phản hồi đã tải |
+| **Ảnh tắt** / **Ảnh bật** hoặc `Ctrl+P` | Bật hoặc tắt ảnh. Phím `v` vẫn dùng được khi không soạn tin |
+| Bấm vào ảnh, nhãn **[Ảnh]** hoặc `p` | Mở mọi ảnh đã nhận diện của bài trong app Preview. `p` dùng cho bài đang chọn trên Facebook và Threads |
+| **▶ Video** hoặc `o` | Mở video trong Chrome. Threads mở bài trong tab mới cùng cửa sổ, Facebook đưa tab đang đọc lên trước và cuộn tới bài. Khi cần tải thêm bài Threads, trình đọc tự chọn lại tab đang đọc |
+| `u` trong danh sách Messenger | Đánh dấu hoặc bỏ dấu chưa đọc trong phiên Ghostty |
 | `q` | Thoát trình đọc, để Chrome tiếp tục chạy |
 
 Khi chuyển ứng dụng từ màn hình bình luận, trình đọc đóng phần bình luận và giữ vị trí bài gốc. Messenger cập nhật danh sách khi bạn quay lại. Nếu có nhiều tab cùng loại, trình đọc ưu tiên tab đang được chọn và cửa sổ có cả hai trang chủ.
+
+Khi bật ảnh, trình đọc hiện ảnh đầu tiên nhận diện được của mỗi bài trong vùng đọc. Bài nhiều ảnh có nhãn như **[Ảnh 1/4]**, các ảnh còn lại chỉ tải khi bạn mở Preview. Preview nhận bản lớn nhất mà trang cung cấp. Facebook có thể chỉ đưa vài ảnh đầu của album lên bảng tin, nên số trên nhãn có thể ít hơn số ảnh thật. Ảnh bài viết tải từ CDN của Meta, không gửi cookie của Chrome. Ảnh thu nhỏ được lưu tạm trong bộ nhớ và hiển thị qua Kitty Graphics Protocol khi đủ chỗ. Ảnh hết hạn, yêu cầu đăng nhập hoặc quá lớn có thể không hiện. Trong hội thoại Messenger, `Ctrl+P` cũng hiện ảnh và nhãn dán. Bấm (hoặc `⌘`+bấm) vào ảnh, nhãn dán hay nhãn chữ của nó để mở trong app Preview. File tạm được xoá khi thoát trình đọc hoặc vài giây sau khi đóng tab Ghostty. Nhãn dán động chỉ hiện khung hình đầu. Video và tệp khác vẫn hiện bằng nhãn chữ.
+
+Các bài dài hơn sáu dòng được rút gọn trên bảng tin. Nếu Threads cắt nội dung từ nguồn, **Xem thêm** mở bài chi tiết. Khi trang cung cấp cấp độ hoặc thụt lề, Ghostty dùng thông tin đó để nhóm phản hồi đã tải. Bình luận không có dấu hiệu phân cấp có thể hiện cùng cấp.
+
+## Nhắn tin Messenger
+
+1. Mở trang chủ Facebook trong Chrome, chạy `messenger` hoặc nhấn `3` trong trình đọc.
+2. Dùng `j` / `k` để chọn người nhận rồi nhấn `Enter`, hoặc nhấp đúp vào cuộc trò chuyện.
+3. Mở chat là gõ được luôn, kể cả khi hội thoại còn đang tải. Nhấn `Tab` để chuyển giữa soạn và phím tắt (`r`, `q`, `1` / `2` / `3`), hoặc bấm vào khung soạn để gõ lại. Có thể dán văn bản, các dòng sẽ nối bằng khoảng trắng. Dùng Backspace để xoá từng ký tự hoặc Ctrl+U để xoá hết. Khi đang soạn vẫn cuộn đọc tin cũ được. Trình đọc tự tải sẵn khoảng hai màn hình tin cũ và tải tiếp khi bạn cuộn lên.
+   Nhấn `Ctrl+V` để dán một hình từ clipboard hoặc một file hình đã copy trong Finder. Hình chỉ được chuyển sang Messenger khi bạn gửi. Hình lớn được thu về tối đa 2048 px. Nhấn Backspace khi chưa có chữ để bỏ hình.
+4. Nhấn `Enter` hoặc bấm **Gửi** để gửi ngay, không có bước xác nhận. Tên người nhận hiện trên viền khung soạn. Nhấn `Esc`, `Tab` hoặc bấm ra ngoài khung để thôi soạn mà vẫn giữ nháp. Gửi xong, con trỏ ở lại khung soạn. Khi khung soạn trống hoặc khi đang đọc, `Esc` quay lại danh sách.
+5. Ghostty tự kiểm tra tin mới mỗi 1,8 giây trong hội thoại đang mở khi có ô soạn. Nhấn `r` để đọc lại ngay khi đang ở chế độ đọc. Nếu Messenger yêu cầu mã PIN, xử lý trực tiếp trong Chrome rồi quay về Ghostty.
+
+Từ 82 cột trở lên, Ghostty hiển thị danh sách bên trái khi đang đọc chat. Cuộn và bấm vào tên để đổi hội thoại. Mỗi hội thoại giữ nháp riêng trong bộ nhớ cho đến khi thoát.
+
+Tin của bạn nằm bên phải, tin người khác bên trái. Vạch đậm `┃` mở đầu một tin, vạch mảnh `│` là phần tiếp theo. Tin không xác định được người gửi nằm bên trái. Trong danh sách, `↑` / `↓` hoặc `j` / `k` để chọn người.
+
+Ứng dụng kiểm tra danh sách Messenger hoặc huy hiệu trên Facebook mỗi 3 giây. Khi lướt Threads, giữ trang chủ Facebook mở trong Chrome để thấy thông báo trong Ghostty khi số chưa đọc tăng. Chrome có thể tạm ngừng cập nhật tab nền. Nếu số trên huy hiệu không đổi, một tin mới trong hội thoại đã có tin chưa đọc có thể không tạo thông báo. Dấu `u` chỉ lưu trong phiên Ghostty, không đồng bộ về Facebook.
+
+Khi bạn nhấp đúp hoặc nhấn `Enter`, ứng dụng tải hội thoại trong một khung ẩn trên trang chủ Facebook đã mở. Bạn tiếp tục đọc và soạn trong Ghostty. Ứng dụng gỡ khung khi rời hội thoại. Nếu có lỗi gửi, kiểm tra Messenger trước khi thử lại. “Đã bấm gửi” chỉ cho biết ứng dụng đã bấm nút và ô soạn đã trống. Trạng thái chuyển phát xem trong Messenger.
 
 ## Tải thêm và làm mới
 
@@ -83,6 +110,8 @@ Khi chuyển ứng dụng từ màn hình bình luận, trình đọc đóng ph�
 | Messenger | Đọc các dòng xem trước trong bảng Messenger | Đọc lại danh sách, không mở chat |
 
 Các con số trên là mục tiêu. Bạn đọc được bài ngay khi ứng dụng nhận được. Số lượng thực tế tùy nội dung trang. Nhấn `q` để kết thúc phiên và xóa danh sách mã bài đã nhớ.
+
+Khi mở bình luận, ứng dụng đọc ngay và kiểm tra lại nếu trang chưa tải xong. Mở lại bài trong vòng 60 giây sẽ hiện tối đa 30 phản hồi đã lưu trong lúc chờ cập nhật. Bộ nhớ tạm chỉ giữ 8 bài gần nhất trên mỗi bảng tin và không ghi ra đĩa.
 
 Trình đọc chỉ đếm phản hồi có chữ đã tải. Facebook có thể gỡ bài khỏi trang khi bạn cuộn xa. Ứng dụng sẽ tìm lại bài ở vị trí cũ khi mở bình luận, nhưng có thể không tìm được nếu bố cục đã đổi.
 
