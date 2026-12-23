@@ -1,6 +1,6 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const s=require('./sokoban')
+const s=require('../src/games/sokoban')
 const ARROW={u:'\x1b[A',d:'\x1b[B',r:'\x1b[C',l:'\x1b[D'}
 const run=(b,path)=>[...path.toLowerCase()].reduce((n,c)=>s.key(n,ARROW[c]),b)
 const upTo=level=>s.LEVELS.map((_,i)=>i<level?500:0)

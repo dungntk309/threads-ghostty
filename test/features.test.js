@@ -1,11 +1,11 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const {chromium}=require('playwright')
-const {gallery,branches,badge,updateInbox}=require('./features')
-const {sidebar}=require('./messenger-view')
-const {browser}=require('./social')
-const {readDocument}=require('./reader')
-const {allowed,kitty}=require('./pictures')
+const {gallery,branches,badge,updateInbox}=require('../src/feed/features')
+const {sidebar}=require('../src/messenger/messenger-view')
+const {browser}=require('../src/feed/social')
+const {readDocument}=require('../src/feed/reader')
+const {allowed,kitty}=require('../src/ui/pictures')
 
 test('Fold hides all descendants, preserves siblings, and respects explicit levels',()=>{
  const posts=[0,1,2,1,0].map((depth,i)=>({url:String(i),depth}))

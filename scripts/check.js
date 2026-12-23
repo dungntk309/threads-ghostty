@@ -1,4 +1,4 @@
-const {launch,read,home,advance}=require('./reader')
+const {launch,read,home,advance}=require('../src/feed/reader')
 const assert=require('node:assert/strict')
 ;(async()=>{
  const ctx=await launch(false,true)

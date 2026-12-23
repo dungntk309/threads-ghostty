@@ -1,6 +1,6 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const c=require('./candy')
+const c=require('../src/games/candy')
 // No match and no ready move: neighbours always differ in a repeating pattern.
 const calm=Array.from({length:64},(_,i)=>1+(i%8+Math.floor(i/8)*2)%5)
 // Level 11 has six kinds and only asks for points.

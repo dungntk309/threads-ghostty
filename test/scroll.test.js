@@ -1,7 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const {pacer,screen}=require('./screen')
-const {placements,placeholders}=require('./pictures')
+const {pacer,screen}=require('../src/ui/screen')
+const {placements,placeholders}=require('../src/ui/pictures')
 
 test('Scroll events draw at once, then share one frame, and flush before other keys',t=>{
  t.mock.timers.enable({apis:['setTimeout']})
@@ -59,7 +59,7 @@ test('tmux gets wrapped picture commands once and one placeholder per cell',()=>
 })
 
 test('A video length that arrives late fills in without adding or replacing posts',()=>{
- const {insert}=require('./paging')
+ const {insert}=require('../src/feed/paging')
  const feed={items:new Map()},post={url:'https://www.threads.com/@a/post/1',body:'Bài'}
  insert(feed,[{...post,video:0}])
  insert(feed,[{...post,body:'Khác',video:93}])

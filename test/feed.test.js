@@ -14,9 +14,9 @@ async function child(mode){
  const posts=[1,2].map(n=>({name:'An',time:'1h',body:'Bài '+n,url:'https://www.threads.com/@a/post/'+n,...(n===1&&{image:src+1,images:[[src+1,src+'1?s 100w, '+src+'1?l 900w'],[src+2,''],[src+3,'']]})}))
  const page={social:true,resume(){},goto(){},read:()=>posts,url:()=>'',back(){},visible:()=>true,advance:()=>({bottom:true}),waitForTimeout:()=>new Promise(r=>setTimeout(r,5)),isGuest:()=>false,reload:async()=>{reloads++;return reloads===1?'blocked':'loaded'}}
  const ctx={newPage:()=>page,close:async()=>{}}
- stub('./existing',{connect:()=>ctx,choose:()=>['1','1'],call:async()=>'null',useBridge(){},closeBridge(){}})
- stub('./social',{connectSocial:()=>ctx})
- stub('./preview',{show:async list=>opened.push(list.map(p=>p.type).join()),clear(){},sweep(){}})
+ stub('../src/chrome/existing',{connect:()=>ctx,choose:()=>['1','1'],call:async()=>'null',useBridge(){},closeBridge(){}})
+ stub('../src/feed/social',{connectSocial:()=>ctx})
+ stub('../src/ui/preview',{show:async list=>opened.push(list.map(p=>p.type).join()),clear(){},sweep(){}})
  const input=Object.assign(new EventEmitter,{isTTY:true,setRawMode(){},pause(){},setEncoding(){}})
  // Rebuild the screen from the rows that the reader rewrites.
  const rows=[]
@@ -27,7 +27,7 @@ async function child(mode){
  Object.defineProperty(process,'stdin',{value:input})
  Object.defineProperty(process,'stdout',{value:out})
  process.argv=[process.argv[0],path.join(__dirname,mode)]
- require('./index.js')
+ require('../index.js')
  const wait=()=>new Promise(r=>setTimeout(r,250))
  const find=text=>{const y=rows.findIndex(r=>r?.includes(text));return [rows[y]?.indexOf(text)+1,y+1]}
  const click=(x,y)=>input.emit('data',`\x1b[<0;${x};${y}M\x1b[<0;${x};${y}m`)

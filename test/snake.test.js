@@ -1,6 +1,6 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const s=require('./snake')
+const s=require('../src/games/snake')
 const UP='\x1b[A',DOWN='\x1b[B',RIGHT='\x1b[C',LEFT='\x1b[D'
 const fresh=changes=>({...s.start(null,null),paused:false,food:0,...changes})
 const steps=(b,n)=>{while(n--)b=s.step(b);return b}

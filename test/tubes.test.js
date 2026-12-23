@@ -1,6 +1,6 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const t=require('./tubes')
+const t=require('../src/games/tubes')
 const upTo=level=>Array.from({length:t.TOTAL},(_,i)=>i<level?99:0)
 const pour=(b,[from,to])=>t.click(t.click(b,from),to)
 

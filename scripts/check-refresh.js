@@ -1,8 +1,8 @@
 // Explicit live test. Only counts are printed; no posts are saved.
 const assert=require('node:assert/strict')
-const {choose,connect}=require('./existing')
-const {home,read}=require('./reader')
-const {more,insert,excludePrevious}=require('./paging')
+const {choose,connect}=require('../src/chrome/existing')
+const {home,read}=require('../src/feed/reader')
+const {more,insert,excludePrevious}=require('../src/feed/paging')
 ;(async()=>{
  const ctx=await connect(await choose(false))
  const p=await ctx.newPage()

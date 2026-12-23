@@ -1,5 +1,5 @@
-const {connect}=require('./existing')
-const {home,read,advance}=require('./reader')
+const {connect}=require('../src/chrome/existing')
+const {home,read,advance}=require('../src/feed/reader')
 async function check(){
  const ctx=await connect()
  try{

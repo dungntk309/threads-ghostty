@@ -1,4 +1,4 @@
-const {holders,kitty,pass,virtual}=require('./pictures')
+const {holders,kitty,pass,virtual}=require('../ui/pictures')
 // Pictures of a whole board, as SVG with square cells of 40 units.
 const T=40
 const rect=(x,y,w,h,fill,r=0)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`

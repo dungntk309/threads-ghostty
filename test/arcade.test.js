@@ -1,7 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
-const mines=require('./mines'),sudoku=require('./sudoku'),{arcade}=require('./arcade')
+const mines=require('../src/games/mines'),sudoku=require('../src/games/sudoku'),{arcade}=require('../src/games/arcade')
 const small=mines.variants[0]
 const plain=rows=>rows.map(r=>r.replace(/\x1b\[[\d;]*m/g,'')).join('\n')
 

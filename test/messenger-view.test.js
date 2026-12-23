@@ -2,9 +2,9 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const {chromium}=require('playwright')
 const width=require('string-width').default
-const {view}=require('./messenger-view')
-const {edit}=require('./composer')
-const {conversation}=require('./chat')
+const {view}=require('../src/messenger/messenger-view')
+const {edit}=require('../src/messenger/composer')
+const {conversation}=require('../src/messenger/chat')
 const clean=s=>s
 const labels=['Facebook','Threads','Messenger']
 const plain=s=>s.replace(/\x1b\[[\d;]*m/g,'')
@@ -141,7 +141,7 @@ test('Replies split the quote, stickers and private photos are kept, status text
  assert.deepEqual([posts[2].kind,posts[2].image,posts[2].ratio,posts[2].body],['Nhãn dán','https://x.fbcdn.net/s.png#fit=4x3',1,''])
  assert.match(posts[3].image,/^blob:.*#fit=1x1$/)
  assert.deepEqual(posts.slice(4).map(p=>[p.body,p.quote]),[['xong',undefined],['An đã trả lời chưa?',undefined]])
- const {thumbnail,original}=require('./pictures')
+ const {thumbnail,original}=require('../src/ui/pictures')
  const load=(src,max)=>run('picture',{src,max})
  const big=await original(posts[3].image,load)
  const size=await require('sharp')(big.data).metadata()

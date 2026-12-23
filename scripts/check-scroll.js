@@ -1,4 +1,4 @@
-const {connect}=require('./existing'),{home,read}=require('./reader'),{more}=require('./paging')
+const {connect}=require('../src/chrome/existing'),{home,read}=require('../src/feed/reader'),{more}=require('../src/feed/paging')
 ;(async()=>{
  const ctx=await connect(),p=await ctx.newPage(),f={url:home,items:new Map()}
  try{

@@ -1,7 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const {more}=require('./paging')
-const {home}=require('./reader')
+const {more}=require('../src/feed/paging')
+const {home}=require('../src/feed/reader')
 function fixture(){
  const post=url=>({url,body:'text'})
  const feed={url:home,items:new Map([['a',post('a')]])}
@@ -78,7 +78,7 @@ test('no page reload when enough posts remain',async()=>{
  assert.equal(page.reloads,0)
 })
 test('Threads refresh skips old IDs across reloads, including when auto-scrolling',async()=>{
- const {insert,excludePrevious}=require('./paging')
+ const {insert,excludePrevious}=require('../src/feed/paging')
  const {page,feed,post}=fixture()
  const old=post(home+'@test/post/old')
  const fresh=post(home+'@test/post/new')
@@ -128,7 +128,7 @@ test('repeated empty results back off and leave earlier items untouched',async()
 })
 test('hidden home checks drafts, modals, domain and visibility before reloading',()=>{
  const vm=require('node:vm')
- const {reloadHiddenHome}=require('./recovery')
+ const {reloadHiddenHome}=require('../src/chrome/recovery')
  for(const overrides of [{dialog:true},{open:true},{draft:true},{hidden:false},{wrong:true},{offline:true},{route:'/messages/'},{}]){
    let calls=0
    const origin='https://www.facebook.com'
@@ -143,7 +143,7 @@ test('hidden home checks drafts, modals, domain and visibility before reloading'
  }
 })
 test('recovery aborts before navigation or during readiness polling',async()=>{
- const {refreshHidden}=require('./recovery')
+ const {refreshHidden}=require('../src/chrome/recovery')
  let calls=0,active=false
  const send=async()=>{calls++;return '123'}
  const run=()=>refreshHidden(send,'https://www.threads.com',()=>active,async()=>{active=false})
@@ -171,7 +171,7 @@ test('switching feeds discards an in-flight batch',async()=>{
  assert.deepEqual([...feed.items.keys()],['a'])
 })
 test('Chrome launcher distinguishes main Chrome from temporary profiles',()=>{
- const {status}=require('./chrome-start')
+ const {status}=require('../src/chrome/chrome-start')
  const chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
  const flag=' --disable-backgrounding-occluded-windows'
  const temp=chrome+flag+' --user-data-dir=/tmp/test'
@@ -181,7 +181,7 @@ test('Chrome launcher distinguishes main Chrome from temporary profiles',()=>{
 })
 
 test('Facebook displays a ready comment without a timer or extra read',async()=>{
- const {firstComments}=require('./paging')
+ const {firstComments}=require('../src/feed/paging')
  const feed={url:'fb-1',items:new Map()}
  let reads=0
  await firstComments({social:true,read(){reads++;return [{url:'reply',body:'Hi'}]}},feed,()=>true)
@@ -190,7 +190,7 @@ test('Facebook displays a ready comment without a timer or extra read',async()=>
 })
 
 test('Threads counts the Chrome round trip toward the delay and waits past the root',async()=>{
- const {firstComments}=require('./paging')
+ const {firstComments}=require('../src/feed/paging')
  const feed={url:home+'@a/post/1',items:new Map()}
  const root={url:feed.url,body:'Post'}
  let ms=0,reads=0
@@ -204,7 +204,7 @@ test('Threads counts the Chrome round trip toward the delay and waits past the r
 })
 
 test('Fast empty reads are paced and cancellation discards stale comments',async()=>{
- const {firstComments}=require('./paging')
+ const {firstComments}=require('../src/feed/paging')
  const feed={url:'fb-1',items:new Map()}
  let valid=true,ms=0
  const page={url:()=>feed.url,social:true,read(){
@@ -218,7 +218,7 @@ test('Fast empty reads are paced and cancellation discards stale comments',async
 })
 
 test('Skipped posts count as progress, so a hidden refresh scrolls past them',async()=>{
- const {excludePrevious}=require('./paging')
+ const {excludePrevious}=require('../src/feed/paging')
  const {page,feed,post}=fixture()
  const old=Array.from({length:20},(_,i)=>post(home+'@a/post/'+i))
  feed.items=new Map(old.map(p=>[p.url,p]))

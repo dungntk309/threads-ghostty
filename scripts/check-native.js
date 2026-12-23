@@ -1,4 +1,4 @@
-const {connect}=require('./existing'),{home,read,advance}=require('./reader')
+const {connect}=require('../src/chrome/existing'),{home,read,advance}=require('../src/feed/reader')
 ;(async()=>{
  const ctx=await connect(),p=await ctx.newPage(),seen=new Set()
  try{

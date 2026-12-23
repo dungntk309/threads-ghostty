@@ -1,6 +1,6 @@
-const {connectSocial}=require('./social')
-const {home}=require('./reader')
-const {more}=require('./paging')
+const {connectSocial}=require('../src/feed/social')
+const {home}=require('../src/feed/reader')
+const {more}=require('../src/feed/paging')
 ;(async()=>{
  const c=await connectSocial('facebook')
  try{

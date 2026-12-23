@@ -1,7 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
-const {sweep}=require('./preview')
+const {sweep}=require('../src/ui/preview')
 test('A start removes only folders left by finished processes',t=>{
  const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'sweep-'))
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}))

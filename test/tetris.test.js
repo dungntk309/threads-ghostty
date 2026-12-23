@@ -1,6 +1,6 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const t=require('./tetris')
+const t=require('../src/games/tetris')
 const empty=()=>({...t.start(null,null),cells:Array(200).fill(0)})
 const run=(b,keys)=>keys.reduce((n,k)=>t.key(n,k),b)
 

@@ -1,8 +1,8 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const {chromium}=require('playwright')
-const {edit,keys}=require('./composer')
-const {validPath,conversation,frameAction}=require('./chat')
+const {edit,keys}=require('../src/messenger/composer')
+const {validPath,conversation,frameAction}=require('../src/messenger/chat')
 
 test('Only dedicated Messenger thread paths are accepted',()=>{
  for(const p of ['/messages/t/123/','/messages/e2ee/t/456','/messages/t/name.dev'])assert.ok(validPath(p))
@@ -125,8 +125,8 @@ test('Delayed Lexical paste waits for matching text and only sends once',async t
 })
 
 test('A pasted picture is attached once, sent with its caption, and never replaces a draft',async t=>{
- const {chatSession}=require('./chat')
- const {prepare}=require('./clipboard')
+ const {chatSession}=require('../src/messenger/chat')
+ const {prepare}=require('../src/messenger/clipboard')
  const sharp=require('sharp')
  const file=await prepare(await sharp(require('node:crypto').randomBytes(1200*900*3),{raw:{width:1200,height:900,channels:3}}).png().toBuffer())
  assert.deepEqual([file.type,file.width,file.height],['image/jpeg',1200,900])

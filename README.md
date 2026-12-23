@@ -177,4 +177,5 @@ Dùng `threads login --separate` để đăng nhập vào hồ sơ riêng. Đón
 ## Kiểm thử
 
 - `npm test` chạy kiểm thử cục bộ. `npm run test:live` mở Chrome với hồ sơ tạm.
-- Các tệp `check-*.js` thao tác trên tab Chrome đang đăng nhập, có thể cuộn trang, tải lại hoặc mở bình luận. Dùng `node check-native.js` để thử cuộn Threads không tải lại, `node check-scroll.js` để thử ba lượt tải Threads hoặc `node check-facebook.js` để thử cuộn Facebook.
+- Mã nguồn nằm trong `src/`: `chrome` nối với Chrome, `feed` đọc bài, `messenger` nhắn tin, `ui` vẽ màn hình và ảnh, `games` là các game. Kiểm thử nằm trong `test/`, chạy bằng `npm test`.
+- Các tệp `scripts/check-*.js` thao tác trên tab Chrome đang đăng nhập, có thể cuộn trang, tải lại hoặc mở bình luận. Dùng `node scripts/check-native.js` để thử cuộn Threads không tải lại, `node scripts/check-scroll.js` để thử ba lượt tải Threads hoặc `node scripts/check-facebook.js` để thử cuộn Facebook.

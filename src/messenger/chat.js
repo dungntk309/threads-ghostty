@@ -1,4 +1,4 @@
-const {call}=require('./existing')
+const {call}=require('../chrome/existing')
 const {randomUUID}=require('node:crypto')
 const wait=require('node:timers/promises').setTimeout
 const validPath=path=>/^\/messages\/(?:e2ee\/)?t\/[\w-][\w.-]*\/?$/.test(path)

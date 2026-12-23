@@ -4,7 +4,7 @@ const vm=require('node:vm')
 // A small Facebook: only posts near the viewport exist, and they can all move.
 const fb={y:0,shift:0,hidden:false,reloads:0,state:null}
 const count=30,top=n=>n*700+fb.shift
-const id=require.resolve('./existing')
+const id=require.resolve('../src/chrome/existing')
 require.cache[id]={id,filename:id,loaded:true,exports:{call:async(...args)=>{
  const code=args.at(-1)
  if(code.includes('reloadHiddenHome')){
@@ -24,7 +24,7 @@ require.cache[id]={id,filename:id,loaded:true,exports:{call:async(...args)=>{
  }
  return JSON.stringify(run[op]())
 }}}
-const {connectSocial}=require('./social')
+const {connectSocial}=require('../src/feed/social')
 async function scrolled(){
  Object.assign(fb,{y:0,shift:0,hidden:false,reloads:0,state:null,open:null})
  const page=await(await connectSocial('facebook',['1','1'])).newPage()

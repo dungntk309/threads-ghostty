@@ -1,6 +1,6 @@
 const exec=require('node:util').promisify(require('node:child_process').execFile)
 const script=require('node:path').join(__dirname,'chrome.jxa')
-const {home,readDocument,advanceDocument}=require('./reader')
+const {home,readDocument,advanceDocument}=require('../feed/reader')
 const {refreshHidden}=require('./recovery')
 let bridge
 function useBridge(){bridge=require('./bridge')}

@@ -1,6 +1,6 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const {sync}=require('./history')
+const {sync}=require('../src/feed/history')
 const post=(body,more={})=>({url:'x',body,name:'An',mine:false,time:'10:00',...more})
 const list=s=>[...s].map(c=>post(c))
 const text=f=>[...f.items.values()].map(p=>p.body||p.kind).join('')

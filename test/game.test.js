@@ -1,6 +1,6 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const {slide,over,start,move,undo,restore,view}=require('./game')
+const {slide,over,start,move,undo,restore,view}=require('../src/games/game')
 const row=(...line)=>[...line,...Array(12).fill(0)]
 const first=(cells,d)=>slide(cells,d).cells.slice(0,4)
 

@@ -1,6 +1,6 @@
-const {call}=require('./existing')
+const {call}=require('../chrome/existing')
 const {home}=require('./reader')
-const {refreshHidden}=require('./recovery')
+const {refreshHidden}=require('../chrome/recovery')
 const wait=require('node:timers/promises').setTimeout
 
 // Runs only on the Facebook homepage. The inbox path never clicks a row or link.
@@ -135,7 +135,7 @@ function browser(mode,op,key){
 async function connectSocial(mode,target){
  target ||=JSON.parse(await call('findFB'))
  if(!target)throw Error('Mở trang chủ www.facebook.com trong Chrome rồi quay lại Ghostty.')
- const chat=mode==='messenger'?require('./chat').chatSession(target):null
+ const chat=mode==='messenger'?require('../messenger/chat').chatSession(target):null
  const positions=new Map()
  let restore=null
  let url=home,owned=false,done=false,nav=Promise.resolve()

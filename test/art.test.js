@@ -1,7 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
-const {easel}=require('./art'),{arcade}=require('./arcade')
+const {easel}=require('../src/games/art'),{arcade}=require('../src/games/arcade')
 const settle=()=>new Promise(r=>setTimeout(r,5))
 const at=svg=>({svg,x:3,y:4,cols:20,rows:7})
 

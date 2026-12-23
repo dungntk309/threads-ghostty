@@ -1,26 +1,26 @@
 #!/usr/bin/env node
-const {launch,read,home}=require('./reader')
-const {firstComments,more,LOW,RESERVE,BATCH,insert,excludePrevious}=require('./paging')
-const {keys,edit,oneLine}=require('./composer')
-const {readClipboard}=require('./clipboard')
+const {launch,read,home}=require('./src/feed/reader')
+const {firstComments,more,LOW,RESERVE,BATCH,insert,excludePrevious}=require('./src/feed/paging')
+const {keys,edit,oneLine}=require('./src/messenger/composer')
+const {readClipboard}=require('./src/messenger/clipboard')
 const wrap=require('wrap-ansi').default
 const input=process.stdin,out=process.stdout
-const {connect,choose,call,useBridge,closeBridge}=require('./existing')
-const {branches,badge,updateInbox}=require('./features')
-const {view:messengerView}=require('./messenger-view')
-const {sync}=require('./history')
-const {pictures:pictureCache,original}=require('./pictures')
+const {connect,choose,call,useBridge,closeBridge}=require('./src/chrome/existing')
+const {branches,badge,updateInbox}=require('./src/feed/features')
+const {view:messengerView}=require('./src/messenger/messenger-view')
+const {sync}=require('./src/feed/history')
+const {pictures:pictureCache,original}=require('./src/ui/pictures')
 const pictures=pictureCache(render,undefined,(src,max)=>current.page?.picture?.(src,max))
-const preview=require('./preview')
-const {pacer,screen}=require('./screen')
+const preview=require('./src/ui/preview')
+const {pacer,screen}=require('./src/ui/screen')
 const frame=pacer(render),display=screen()
 let images=false,badgeCount=0,notice='',noticeTimer,checking=false,watchTarget
 const modes=['facebook','threads','messenger']
 const labels=['Facebook','Threads','Messenger']
 const tabs=[...labels,'Game']
-const {arcade}=require('./arcade')
-const easel=require('./art').easel(render,!!process.env.TMUX)
-const {pack}=require('./board')
+const {arcade}=require('./src/games/arcade')
+const easel=require('./src/games/art').easel(render,!!process.env.TMUX)
+const {pack}=require('./src/games/board')
 // The game covers the current page, which stays as it is underneath.
 let games=null,playing=false,gameHits=[],gameTimer
 let command,inbox,social,facebook,batchSize,brand
@@ -412,7 +412,7 @@ async function switchTo(next){
    }
    if(closed)return
    if(!session){
-     const connection=next==='threads'?await connect(target):await require('./social').connectSocial(next,target)
+     const connection=next==='threads'?await connect(target):await require('./src/feed/social').connectSocial(next,target)
      session={target,ctx:connection,feed:feed(home)}
      sessions.set(next,session)
    }
@@ -960,7 +960,7 @@ function key(k,pasted=false){
  }
 }
 async function main(){
- if(arg==='chrome'&&!separate)return require('./chrome-start').start()
+ if(arg==='chrome'&&!separate)return require('./src/chrome/chrome-start').start()
  if(social&&(arg||!input.isTTY||!out.isTTY))return console.log(brand+' · Mở www.facebook.com trong Chrome rồi chạy '+command+' trong Ghostty.')
  if(arg==='login'){
    if(!separate)return console.log('Đăng nhập trên www.threads.com rồi quay lại Ghostty.')
