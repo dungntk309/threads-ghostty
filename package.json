@@ -4,7 +4,7 @@
   "description": "Threads, Facebook and Messenger in Ghostty on macOS",
   "main": "index.js",
   "scripts": {
-    "test": "node --test paging.test.js chat.test.js features.test.js scroll.test.js messenger-view.test.js history.test.js preview.test.js feed.test.js",
+    "test": "node --test paging.test.js chat.test.js features.test.js scroll.test.js messenger-view.test.js history.test.js preview.test.js feed.test.js social.test.js game.test.js arcade.test.js tetris.test.js candy.test.js",
     "test:live": "node check.js"
   },
   "keywords": [],

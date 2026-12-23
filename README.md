@@ -1,6 +1,6 @@
 # Threads, Facebook và Messenger trong Ghostty
 
-Đọc bài và bình luận dạng chữ trên macOS bằng phiên Chrome đang đăng nhập. Ghostty mặc định ẩn ảnh và video. Nhấn `Ctrl+P` để hiện ảnh bài viết. Messenger hỗ trợ xem danh sách, đọc hội thoại và gửi tin nhắn chữ.
+Đọc bài và bình luận dạng chữ trên macOS bằng phiên Chrome đang đăng nhập. Ghostty mặc định ẩn ảnh và video. Nhấn `Ctrl+P` để hiện ảnh bài viết. Messenger hỗ trợ xem danh sách, đọc hội thoại, gửi tin nhắn chữ và hình. Khi muốn nghỉ, nhấn `4` để [chơi game](#chơi-game).
 
 ## Bắt đầu nhanh
 
@@ -11,6 +11,8 @@ Nếu chưa cài, xem [Cài đặt](#cài-đặt). Sau khi cài, mở trang ch�
 | `facebook` | `1` | [Trang chủ Facebook](https://www.facebook.com/) |
 | `threads` | `2` | [Trang chủ Threads](https://www.threads.com/) |
 | `messenger` | `3` | [Trang chủ Facebook](https://www.facebook.com/) để đọc bảng Messenger |
+
+Trong trình đọc, phím `4` mở game và không cần Chrome.
 
 **Bạn có thể để Ghostty che kín Chrome.** Nếu cuộn vẫn tải thêm bài, cứ dùng Chrome như bình thường. Nếu chỉ thấy vài bài hoặc phải chờ lâu, chạy `threads chrome` để kiểm tra chế độ đọc nền.
 
@@ -70,6 +72,7 @@ Sau đó chạy lại lệnh đọc bạn muốn dùng.
 | `Esc` hoặc **← Quay lại** | Quay về vị trí bài gốc |
 | `r` hoặc nút ở góc trên bên phải | Làm mới theo từng ứng dụng |
 | `1` / `2` / `3` | Chuyển ứng dụng và giữ vị trí đọc trong phiên |
+| `4` | [Chơi game](#chơi-game): 2048, Dò mìn, Sudoku, Tetris, Xếp kẹo |
 | **Xem thêm** hoặc `x` | Mở bài dài. Bấm **Thu gọn** để trở về bản rút gọn |
 | Bấm tiêu đề có ▾ hoặc ▸ | Thu gọn hoặc mở nhánh phản hồi đã tải |
 | **Ảnh tắt** / **Ảnh bật** hoặc `Ctrl+P` | Bật hoặc tắt ảnh. Phím `v` vẫn dùng được khi không soạn tin |
@@ -82,7 +85,25 @@ Khi chuyển ứng dụng từ màn hình bình luận, trình đọc đóng ph�
 
 Khi bật ảnh, trình đọc hiện ảnh đầu tiên nhận diện được của mỗi bài trong vùng đọc. Bài nhiều ảnh có nhãn như **[Ảnh 1/4]**, các ảnh còn lại chỉ tải khi bạn mở Preview. Preview nhận bản lớn nhất mà trang cung cấp. Facebook có thể chỉ đưa vài ảnh đầu của album lên bảng tin, nên số trên nhãn có thể ít hơn số ảnh thật. Ảnh bài viết tải từ CDN của Meta, không gửi cookie của Chrome. Ảnh thu nhỏ được lưu tạm trong bộ nhớ và hiển thị qua Kitty Graphics Protocol khi đủ chỗ. Ảnh hết hạn, yêu cầu đăng nhập hoặc quá lớn có thể không hiện. Trong hội thoại Messenger, `Ctrl+P` cũng hiện ảnh và nhãn dán. Bấm (hoặc `⌘`+bấm) vào ảnh, nhãn dán hay nhãn chữ của nó để mở trong app Preview. File tạm được xoá khi thoát trình đọc hoặc vài giây sau khi đóng tab Ghostty. Nhãn dán động chỉ hiện khung hình đầu. Video và tệp khác vẫn hiện bằng nhãn chữ.
 
-Các bài dài hơn sáu dòng được rút gọn trên bảng tin. Nếu Threads cắt nội dung từ nguồn, **Xem thêm** mở bài chi tiết. Khi trang cung cấp cấp độ hoặc thụt lề, Ghostty dùng thông tin đó để nhóm phản hồi đã tải. Bình luận không có dấu hiệu phân cấp có thể hiện cùng cấp.
+Các bài dài hơn sáu dòng được rút gọn trên bảng tin. Nếu Threads cắt nội dung từ nguồn, **Xem thêm** mở bài chi tiết. Facebook gỡ bài ở xa khỏi trang, nên với bài đã cuộn qua, Ghostty cuộn tab Facebook về bài đó để mở rồi trả về chỗ cũ. Việc này cần tab Facebook không bị ẩn. Khi trang cung cấp cấp độ hoặc thụt lề, Ghostty dùng thông tin đó để nhóm phản hồi đã tải. Bình luận không có dấu hiệu phân cấp có thể hiện cùng cấp.
+
+## Chơi game
+
+Nhấn `4` hoặc bấm tab **Game**, chọn game rồi nhấn `Enter`. Trong game, `m` quay về danh sách, `r` chơi ván mới, `Esc` quay về trang đang đọc.
+
+| Game | Phím |
+| --- | --- |
+| 2048 | Phím mũi tên để dồn ô, `u` để đi lại một bước. Lỡ nhấn `r` thì nhấn `u` ngay để lấy lại ván cũ |
+| Dò mìn | Bấm chuột hoặc `Enter` để mở ô, chuột phải hoặc `f` để cắm cờ, `s` để đổi cỡ 9×9 / 16×16. Mở lại một số đã đủ cờ sẽ mở các ô quanh nó |
+| Sudoku | `1`–`9` để điền, `x` để xoá, `n` để bật ghi nháp, `u` để đi lại, `s` để đổi mức Dễ / Vừa / Khó. Mỗi đề chỉ có một lời giải |
+| Tetris | `←` / `→` để đi, `↑` để xoay, `↓` để xuống nhanh, `Space` để thả, `p` để dừng. Tự dừng khi rời game hoặc chuyển cửa sổ. Cứ 10 hàng lên một cấp và rơi nhanh hơn |
+| Xếp kẹo | Bấm một kẹo rồi bấm kẹo bên cạnh để đổi chỗ, hoặc `Enter` rồi phím mũi tên. `g` để xin gợi ý. Mỗi ván 30 lượt, đổi hụt không mất lượt, nổ dây chuyền được nhân điểm |
+
+Trong Sudoku, phím số dùng để điền. Muốn đổi ứng dụng thì bấm tab, hoặc nhấn `Esc` rồi nhấn số. Trừ 2048, các game hỏi lại một lần trước khi bỏ ván đang chơi. Dò mìn và Sudoku chỉ tính giờ khi game đang mở.
+
+Ván đang chơi và kỷ lục tự lưu trong `~/Library/Application Support/threads-ghostty/`. Mở game khi đang trong hội thoại Messenger sẽ rời hội thoại và giữ nháp. Thông báo tin mới vẫn hiện khi đang chơi.
+
+Bàn chơi tự co theo cửa sổ. Dò mìn 16×16 cần cửa sổ rộng ít nhất 40 cột. Tetris dùng khối thu nhỏ khi cửa sổ thấp hơn 28 dòng. Chế độ `--separate` không có game.
 
 ## Nhắn tin Messenger
 
@@ -106,7 +127,7 @@ Khi bạn nhấp đúp hoặc nhấn `Enter`, ứng dụng tải hội thoại t
 | Ứng dụng | Tải trước | Khi nhấn `r` trên trang chính |
 | --- | --- | --- |
 | Threads | Mục tiêu 12 bài mỗi đợt, dự trữ khoảng 20 bài, tải tiếp khi còn 5 bài hoặc ít hơn | Tải lại từ đầu và lọc các mã bài đã tải trong phiên, kể cả bài tải trước chưa đọc |
-| Facebook | Mục tiêu 5 bài có chữ mỗi đợt, tải tiếp khi còn 2 bài hoặc ít hơn | Tìm thêm bài và giữ danh sách hiện tại |
+| Facebook | Mục tiêu 5 bài có chữ mỗi đợt, tải tiếp khi còn 2 bài hoặc ít hơn | Tải lại trang chủ và đọc lại từ đầu. Nếu Chrome đang có hộp thoại hoặc nội dung soạn dở, giữ nguyên danh sách và không tải lại |
 | Messenger | Đọc các dòng xem trước trong bảng Messenger | Đọc lại danh sách, không mở chat |
 
 Các con số trên là mục tiêu. Bạn đọc được bài ngay khi ứng dụng nhận được. Số lượng thực tế tùy nội dung trang. Nhấn `q` để kết thúc phiên và xóa danh sách mã bài đã nhớ.
@@ -120,6 +141,7 @@ Trình đọc chỉ đếm phản hồi có chữ đã tải. Facebook có thể
 - **Dòng trạng thái báo `khi cuộn`** nghĩa là ứng dụng lấy thêm bài từ trang đang mở. Nếu báo `sau khi tải lại`, ứng dụng đã tải lại trang chủ đang ẩn, giữ danh sách cũ trong Ghostty và lọc bài trùng. Thứ tự bài có thể thay đổi.
 - **Nếu ứng dụng đang chờ thử lại**, khoảng nghỉ giữa các lần tự tải lại bắt đầu từ 12 giây và tăng đến 60 giây khi chưa có bài mới. Cuộn sát cuối có thể kích hoạt thêm một lần thử. Nếu vẫn kẹt, kiểm tra bằng `threads chrome` hoặc thử để lộ một phần cửa sổ Chrome rồi cuộn tiếp.
 - **Nếu ứng dụng tạm dừng**, kiểm tra hộp thoại, nội dung đang soạn hoặc yêu cầu đăng nhập trong Chrome. Trình đọc không tự tải lại khi phát hiện các trạng thái này. Chế độ tự tải lại không áp dụng cho Messenger hoặc màn hình bình luận.
+- **Nếu Xem thêm báo tab Facebook đang bị ẩn**, chọn lại tab Facebook trong Chrome rồi bấm **Xem thêm** lần nữa. Chrome ngừng vẽ tab bị ẩn nên Facebook không dựng lại bài cũ.
 - **Nếu vừa khởi động lại Chrome**, nhấn `q` rồi chạy lại lệnh đọc để kết nối với các tab đã khôi phục.
 
 ## Chế độ riêng cho Threads

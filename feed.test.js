@@ -5,13 +5,14 @@ const {spawnSync}=require('node:child_process')
 async function child(mode){
  const {EventEmitter}=require('node:events')
  const path=require('node:path')
+ let reloads=0
  const src='https://a.fbcdn.net/img',opened=[],fetched=[]
  delete process.env.TMUX
  const png=await require('sharp')({create:{width:60,height:32,channels:3,background:'red'}}).png().toBuffer()
  global.fetch=async url=>fetched.push(url)&&new Response(png,{headers:{'content-type':'image/png'}})
  const stub=(name,exports)=>{const id=require.resolve(name);require.cache[id]={id,filename:id,loaded:true,exports}}
  const posts=[1,2].map(n=>({name:'An',time:'1h',body:'Bài '+n,url:'https://www.threads.com/@a/post/'+n,...(n===1&&{image:src+1,images:[[src+1,src+'1?s 100w, '+src+'1?l 900w'],[src+2,''],[src+3,'']]})}))
- const page={social:true,resume(){},goto(){},read:()=>posts,url:()=>'',back(){},visible:()=>true,advance:()=>({bottom:true}),waitForTimeout:()=>new Promise(r=>setTimeout(r,5)),isGuest:()=>false}
+ const page={social:true,resume(){},goto(){},read:()=>posts,url:()=>'',back(){},visible:()=>true,advance:()=>({bottom:true}),waitForTimeout:()=>new Promise(r=>setTimeout(r,5)),isGuest:()=>false,reload:async()=>{reloads++;return reloads===1?'blocked':'loaded'}}
  const ctx={newPage:()=>page,close:async()=>{}}
  stub('./existing',{connect:()=>ctx,choose:()=>['1','1'],call:async()=>'null',useBridge(){},closeBridge(){}})
  stub('./social',{connectSocial:()=>ctx})
@@ -48,6 +49,56 @@ async function child(mode){
  assert.equal(opened.length,2)
  input.emit('data','p');await wait()
  assert.equal(opened.length,3)
+ const before=rows.slice(2).join('\n')
+ click(...find('4 Game'));await wait()
+ assert.ok(find('Dò mìn')[1]>0&&find('Sudoku')[1]>0,rows.join('\n'))
+ click(...find('2048'));await wait()
+ assert.ok(find('Điểm 0')[1]>0&&find('Bài 1')[1]===0,rows.join('\n'))
+ for(const k of ['\x1b[A','\x1b[D','\x1b[B','\x1b[C'])input.emit('data',k)
+ await wait()
+ const saved=JSON.parse(require('node:fs').readFileSync(process.env.THREADS_GAME_DIR+'/2048.json')).boards.one
+ assert.ok(saved.cells.filter(Boolean).length>1&&saved.prev)
+ click(...find('[ ↻ Ván mới ]'));await wait()
+ assert.deepEqual(JSON.parse(require('node:fs').readFileSync(process.env.THREADS_GAME_DIR+'/2048.json')).boards.one.prev.cells,saved.cells)
+ out.columns=32;out.emit('resize');await wait()
+ if(process.env.SHOW)console.error(rows.join('\n'))
+ assert.ok(rows.every(line=>line.length<=32),rows.join('\n'))
+ assert.ok(find('[ ↻ Ván mới ]')[1]===1&&find('← 2048')[1]===1&&find('Cao nhất')[1]>0,rows.join('\n'))
+ click(...find('← 2048'));await wait()
+ for(const name of ['Dò mìn','Sudoku','Tetris','Xếp kẹo']){
+   click(...find(name));await wait()
+   if(process.env.SHOW)console.error(rows.join('\n'))
+   assert.equal(find('quá nhỏ')[1],0,rows.join('\n'))
+   input.emit('data','m');await wait()
+ }
+ out.columns=90;out.emit('resize');await wait()
+ click(...find('Tetris'));await wait()
+ input.emit('data','p');await wait()
+ const falling=rows.join('\n')
+ await new Promise(r=>setTimeout(r,900))
+ assert.notEqual(rows.join('\n'),falling)
+ if(process.env.SHOW)console.error(rows.join('\n'))
+ input.emit('data','\x1b[O');await wait()
+ assert.ok(find('tạm dừng')[1]>0,rows.join('\n'))
+ input.emit('data','m');await wait()
+ input.emit('data','\x1b');await wait()
+ assert.equal(rows.slice(2).join('\n'),before)
+ input.emit('data','4');await wait()
+ input.emit('data','m');await wait()
+ click(...find('Sudoku'));await wait()
+ input.emit('data','1');await wait()
+ assert.ok(find('Còn ')[1]>0,rows.join('\n'))
+ input.emit('data','m');await wait()
+ input.emit('data',mode==='facebook'?'1':'2');await wait()
+ assert.equal(rows.slice(2).join('\n'),before)
+ if(mode==='facebook'){
+   input.emit('data','r');await wait()
+   assert.equal(reloads,1)
+   assert.ok(find('Chưa tải lại')[1]>0&&find('Bài 1')[1]>0,rows.join('\n'))
+   click(...find('[ ↻ Tải lại ]'));await wait()
+   assert.equal(reloads,2)
+   assert.ok(find('Bài 1')[1]>0,rows.join('\n'))
+ }
  input.emit('data','j');await wait()
  input.emit('data','p');await wait()
  assert.equal(opened.length,3)
@@ -57,8 +108,10 @@ async function child(mode){
  process.exit(0)
 }
 if(process.env.FEED_CHILD)child(process.env.FEED_CHILD).catch(e=>{console.error(e);process.exit(1)})
-else for(const mode of ['facebook','threads'])test(mode+': Ctrl+P shows pictures, a click on one opens Preview',()=>{
+else for(const mode of ['facebook','threads'])test(mode+': Ctrl+P shows pictures, a click on one opens Preview, 2048 keeps the page',t=>{
  const {NODE_TEST_CONTEXT,...env}=process.env
- const run=spawnSync(process.execPath,[__filename],{env:{...env,FEED_CHILD:mode},encoding:'utf8',timeout:20000})
+ const fs=require('node:fs'),dir=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'ghostty-game-'))
+ t.after(()=>fs.rmSync(dir,{recursive:true}))
+ const run=spawnSync(process.execPath,[__filename],{env:{...env,FEED_CHILD:mode,THREADS_GAME_DIR:dir},encoding:'utf8',timeout:20000})
  assert.equal(run.status,0,run.stderr+run.stdout)
 })

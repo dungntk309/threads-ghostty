@@ -62,6 +62,8 @@ function browser(mode,op,key){
    window.scrollTo({top:Math.max(0,key.top-90),behavior:'instant'})
    return {state,restore}
  }
+ if(op==='scroll')return scrollY
+ if(op==='hidden')return document.hidden
  if(op==='seek'){
    if(modal||!Number.isFinite(key))return false
    window.scrollTo({top:Math.max(0,key),behavior:'instant'})
@@ -139,14 +141,48 @@ async function connectSocial(mode,target){
  let url=home,owned=false,done=false,nav=Promise.resolve()
  const run=(op,key=null)=>call('fb',...target,`JSON.stringify((${browser})(${JSON.stringify(mode)},${JSON.stringify(op)},${JSON.stringify(key)}))`).then(JSON.parse)
  const queue=fn=>nav=nav.catch(()=>{}).then(fn)
+ // Facebook removes posts far from the viewport, and saved positions drift as
+ // the page changes. Try the saved position, then follow the nearest neighbours.
+ async function bring(key){
+   const order=[...positions.keys()],index=order.indexOf(key)
+   if(index<0)return false
+   let next=positions.get(key)
+   const tried=new Set()
+   for(let n=0;n<8&&!done;n++){
+     tried.add(next)
+     if(!await run('seek',Math.max(0,next-90)))return false
+     let posts=[]
+     for(let i=0;i<4&&!done;i++){
+       await wait(150)
+       posts=await run('read')||[]
+       if(posts.some(p=>p.url===key))return true
+     }
+     const near=posts.map(p=>({top:p.top,gap:Math.abs(order.indexOf(p.url)-index),known:positions.has(p.url)}))
+       .filter(p=>p.known&&Number.isFinite(p.top)&&!tried.has(p.top)).sort((a,b)=>a.gap-b.gap)[0]
+     if(!near)return false
+     next=near.top
+   }
+   return false
+ }
  const page={
   expand:key=>queue(async()=>{
     if(done||url!==home||mode!=='facebook')return null
-    const body=await run('expand',key)
-    if(typeof body!=='string')return null
-    await wait(90)
-    const posts=await run('read')
-    return posts?.find(p=>p.url===key)?.body||body
+    let body=await run('expand',key),back=null
+    try{
+      if(Array.isArray(body)){
+        back=await run('scroll')
+        if(await bring(key))body=await run('expand',key)
+        // Chrome draws nothing in a hidden tab, so the post cannot come back.
+        else if(!done&&await run('hidden'))throw Error('Tab Facebook đang bị ẩn. Để lộ tab trong Chrome rồi bấm Xem thêm lại.')
+      }
+      if(typeof body!=='string')return null
+      await wait(90)
+      const posts=await run('read')
+      return posts?.find(p=>p.url===key)?.body||body
+    }finally{
+      // Later reads continue from where the feed stopped.
+      if(Number.isFinite(back)&&!done)await run('seek',back)
+    }
   }),
   watch:key=>queue(async()=>{
     if(done||mode!=='facebook')return
@@ -213,6 +249,14 @@ async function connectSocial(mode,target){
   recover(valid){
     return queue(()=>refreshHidden(code=>call('fb',...target,code),'https://www.facebook.com',
       ()=>!done&&mode==='facebook'&&url===home&&!owned&&valid(),wait))
+  },
+  reload(valid){
+    return queue(async()=>{
+      const result=await refreshHidden(code=>call('fb',...target,code),'https://www.facebook.com',
+        ()=>!done&&mode==='facebook'&&url===home&&!owned&&valid(),wait,true)
+      if(result==='loaded'){positions.clear();await run('seek',0)}
+      return result
+    })
   },
   async visible(){return !done&&await run('visible')},
   async isGuest(){return false},

@@ -207,10 +207,10 @@ function view(f,parent,{cols,rows:height,notice,labels,clean,images=false,pictur
  hits.push({x1:x+w-size,x2:x+w-1,y1:1,y2:1,key:f.chat?'b':'r'})
  const title=f.chat?clean(f.chat):'Messenger'+(unread?' · '+unread+' chưa đọc':'')
  let nav='',used=0
- const short=w<41
+ const short=w<48
  labels.forEach((label,i)=>{
    const active=i===2
-   const text=(i+1)+' '+(short?['FB','TH','MS'][i]:label)+(active&&unread?' ('+unread+')':'')
+   const text=(i+1)+' '+(short?['FB','TH','MS','GM'][i]:label)+(active&&unread?' ('+unread+')':'')
    if(used+text.length>w)return
    hits.push({x1:x+used,x2:x+used+text.length-1,y1:2,y2:2,key:String(i+1)})
    nav+=paint(active?'1;'+BLUE:DIM,text)+'  '
