@@ -102,26 +102,32 @@ function prefetch(f){
  load(f)
 }
 // Never scroll a different tab or a discussion after leaving a paused feed.
-function waitForFacebook(f,token){
- const valid=()=>!closed&&!switching&&current===f&&f.token===token&&facebook&&!parent
+function waitForFeed(f,token){
+ const valid=()=>!closed&&!switching&&current===f&&f.token===token&&!inbox&&!parent
  const check=async()=>{
    if(!valid())return
    try{
      const ready=await f.page.visible()
      if(!valid())return
      if(ready)return load(f)
+     if(f.retryPending&&Date.now()>=(f.retryAt||0)&&ahead(f)<=2){
+       f.retryPending=false
+       return load(f)
+     }
    }catch(e){
      if(!valid())return
      if(!e.message.includes('Quay lại Ghostty')){
-       f.status='Không thấy trang Facebook. Nhấn 1 để kết nối lại.'
+       f.status='Không thấy trang '+brand+'. Nhấn '+(facebook?1:2)+' để kết nối lại.'
        render()
        return
      }
    }
-   f.wake=setTimeout(check,2500).unref()
+   f.wake=setTimeout(check,3000).unref()
  }
- f.status=f.items.size+' bài · Đang chờ tab Facebook hiện để tự tải tiếp.'
- f.wake=setTimeout(check,1400).unref()
+ if(f.recovery==='blocked')f.status='Tạm dừng tải lại. Kiểm tra bản nháp, hộp thoại hoặc đăng nhập.'
+ else if(f.recovery==='cooldown'||f.misses)f.status=f.items.size+' bài · '+(f.retryPending?'Đang chờ thử lại…':'Chưa có thêm bài. Cuộn tiếp để thử lại.')
+ else if(!f.status)f.status=f.items.size+' bài · Chờ tab '+brand+' hiện lại.'
+ f.wake=setTimeout(check,2200).unref()
 }
 async function load(f,first=false){
  if(f.busy||closed)return
@@ -137,10 +143,11 @@ async function load(f,first=false){
    if(first)await p.goto(f.url,{waitUntil:'domcontentloaded',timeout:25000})
    f.source=''
    f.hidden=false
+   f.recovery=null
    const count=f.items.size
    if(!first||f.excluded&&f.url===home)await more(p,f,()=>!closed&&token===f.token,status=>{f.status=status;if(current===f)render()},{
      target:first?1:f.url===home&&!inbox?batchSize:1,
-     allowRefresh:()=>!first&&!social&&ahead(f)<=LOW,
+     allowRefresh:()=>!first&&!inbox&&ahead(f)<=(facebook?2:LOW),
      progress:added=>{
        if(f.queued){f.pos+=f.queued;f.queued=0}
        f.status=inbox?'Đang đọc…':f.items.size+' bài  ·  +'+added+'  ·  Đang tải thêm…'
@@ -166,11 +173,15 @@ async function load(f,first=false){
    if(token!==f.token)return
    if(f.resume){f.pos=f.resume;f.resume=0}
    refill=f.items.size>count&&(first||f.items.size-count>=batchSize)
-   paused=facebook&&f.url===home&&f.hidden&&ahead(f)<5&&f.items.size-count<batchSize
-   if(f.items.size===count&&f.excluded){
+   paused=!inbox&&p.visible&&f.url===home&&f.hidden&&f.items.size-count<batchSize
+   if(first&&!count&&!f.items.size&&facebook&&f.hidden){paused=false;refill=true}
+   if(f.recovery==='blocked'||f.items.size>count)f.retryPending=false
+   if(paused&&f.items.size===count&&ahead(f)>(facebook?2:LOW)){
+     f.status=f.items.size+' bài · Cuộn tiếp để đọc các bài đã tải.'
+   }else if(f.items.size===count&&f.excluded){
      f.status='Chưa thấy bài khác. Cuộn tiếp hoặc nhấn r để thử lại.'
    }else if(f.items.size===count&&social){
-     f.status=inbox?'Hết bản xem trước đang hiển thị. Nhấn r để đọc lại.':f.url===home?f.items.size+' bài · Để lộ Facebook bên cạnh Ghostty rồi cuộn tiếp.':'Chưa có thêm bình luận. Esc để quay lại.'
+     f.status=inbox?'Hết bản xem trước đang hiển thị. Nhấn r để đọc lại.':f.url===home?f.items.size+' bài · Chưa có thêm bài. Cuộn tiếp để thử lại.':'Chưa có thêm bình luận. Esc để quay lại.'
    }else if(f.items.size===count){
      const guest=p.isGuest?await p.isGuest():await p.locator('a[href*="/login"],input[type=password]').count()
      f.status=guest?'Chưa có thêm bài. Thoát bằng q rồi chạy threads login': f.source==='reload'?'Tab bị ẩn, tải lại chưa có bài mới. Để lộ trang chủ rồi cuộn tiếp.':'Chưa có thêm nội dung. Cuộn xuống để thử lại.'
@@ -182,15 +193,15 @@ async function load(f,first=false){
      console.error('Chrome đang chặn Apple Events. Trong Chrome, chọn View → Developer → Allow JavaScript from Apple Events rồi chạy lại threads. Quyền áp dụng cho toàn trình duyệt.')
      return
    }
-   paused=facebook&&f.url===home&&e.message.includes('Quay lại Ghostty')
+   paused=!inbox&&f.page?.visible&&f.url===home&&e.message.includes('Quay lại Ghostty')
    f.status=clean((e.stderr||e.message).split("\n")[0])
  }finally{
    if(token===f.token){
      f.busy=false;f.queued=0
      if(current===f){
-       if(paused)waitForFacebook(f,token)
+       if(paused)waitForFeed(f,token)
        render()
-       if(refill&&!paused)prefetch(f)
+       if(refill&&!paused){if(!f.items.size)load(f);else prefetch(f)}
      }
    }
  }
@@ -289,7 +300,7 @@ function key(k){
  if(k==='r'&&(!f.busy||f.items.size)){
    f.token=null
    f.busy=false
-   if(facebook&&!parent)return load(f)
+   if(facebook&&!parent){f.retryPending=true;return load(f)}
    current=feed(f.url)
    current.page=f.page
    if(!social&&!parent)current.excluded=excludePrevious(f)
@@ -343,8 +354,9 @@ function key(k){
  if(k!=='j'&&k!=='k')f.selected=null
  render()
  const down=k==='G'||k==='j'||k===' '||k==='\x1b[B'||k==='\x1b[6~'||k.startsWith('\x1b[<65;')
- if(!down)f.queued=0
+ if(!down){f.queued=0;f.retryPending=false}
  else if(!inbox&&f.url===home?ahead(f)<=(facebook?2:LOW):f.limit-f.pos<out.rows){
+   if(!inbox&&!parent)f.retryPending=true
    if(f.starts.length)f.queued=Math.min(6,f.queued+extra)
    if(!f.busy)load(f)
  }

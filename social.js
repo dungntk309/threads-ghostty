@@ -1,5 +1,6 @@
 const {call}=require('./existing')
 const {home}=require('./reader')
+const {refreshHidden}=require('./recovery')
 const wait=require('node:timers/promises').setTimeout
 
 // Runs only on the Facebook homepage. The inbox path never clicks a row or link.
@@ -133,6 +134,10 @@ async function connectSocial(mode,target){
     return items
   },
   async advance(){await nav;return done?null:run('advance',url===home?null:url)},
+  recover(valid){
+    return queue(()=>refreshHidden(code=>call('fb',...target,code),'https://www.facebook.com',
+      ()=>!done&&mode==='facebook'&&url===home&&!owned&&valid(),wait))
+  },
   async visible(){return !done&&await run('visible')},
   async isGuest(){return false},
   back(){return queue(async()=>{

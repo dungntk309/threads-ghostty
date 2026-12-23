@@ -9,7 +9,7 @@ function fixture(){
    posts:[post('a')],reloads:0,
    evaluate(fn){return fn.toString().includes('scrollBy')?{hidden:true,bottom:true}:this.posts},
    waitForTimeout(){},isGuest(){return false},
-   goto(){this.reloads++;this.posts.push(post('b'))}
+   async recover(valid){if(!valid()||await this.isGuest())return 'blocked';this.reloads++;this.posts.push(post('b'));return 'loaded'}
  }
  return {page,feed,post,run:(valid=()=>true)=>more(page,feed,valid,()=>{})}
 }
@@ -104,4 +104,52 @@ test('Facebook keeps previous items when hidden and resumes after exposure',asyn
  await more(page,feed,()=>true,()=>{},{target:1})
  assert.deepEqual([...feed.items.keys()],['a','b'])
  assert.equal(page.reloads,0)
+})
+test('hidden tab stalls away from the bottom and only reloads once per cooldown',async()=>{
+ const {page,feed,run}=fixture()
+ page.evaluate=fn=>fn.toString().includes('scrollBy')?{hidden:true,bottom:false}:page.posts
+ await run()
+ assert.equal(feed.source,'reload')
+ await run()
+ assert.equal(feed.recovery,'cooldown')
+ assert.equal(page.reloads,1)
+})
+test('repeated empty results back off and leave earlier items untouched',async()=>{
+ const {page,feed,run}=fixture()
+ page.recover=async()=>{page.reloads++;return 'loaded'}
+ for(const seconds of [12,24,48,60]){
+   feed.retryAt=0
+   const start=Date.now()
+   await run()
+   assert.ok(feed.retryAt-start>=seconds*1000)
+   assert.equal(feed.items.size,1)
+ }
+ assert.equal(page.reloads,4)
+})
+test('hidden home checks drafts, modals, domain and visibility before reloading',()=>{
+ const vm=require('node:vm')
+ const {reloadHiddenHome}=require('./recovery')
+ for(const overrides of [{dialog:true},{open:true},{draft:true},{hidden:false},{wrong:true},{offline:true},{route:'/messages/'},{}]){
+   let calls=0
+   const origin='https://www.facebook.com'
+   const context={
+     location:{origin:overrides.wrong?'https://example.org':origin,pathname:overrides.route||'/',reload(){calls++}},
+     navigator:{onLine:!overrides.offline},performance:{timeOrigin:123},
+     document:{readyState:'complete',hidden:overrides.hidden!==false,querySelector:()=>overrides.dialog,
+       querySelectorAll:s=>s==='[role=dialog]'?[{getClientRects:()=>overrides.open?[1]:[],querySelector:()=>null}]:overrides.draft?[{textContent:'unsent'}]:[]}
+   }
+   vm.runInNewContext('('+reloadHiddenHome+')('+JSON.stringify(origin)+')',context)
+   assert.equal(calls,Object.keys(overrides).length?0:1)
+ }
+})
+test('recovery aborts before navigation or during readiness polling',async()=>{
+ const {refreshHidden}=require('./recovery')
+ let calls=0,active=false
+ const send=async()=>{calls++;return '123'}
+ const run=()=>refreshHidden(send,'https://www.threads.com',()=>active,async()=>{active=false})
+ assert.equal(await run(),'cancelled')
+ assert.equal(calls,0)
+ active=true
+ assert.equal(await run(),'cancelled')
+ assert.equal(calls,1)
 })

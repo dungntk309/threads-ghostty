@@ -40,7 +40,7 @@ async function read(page) {
 module.exports={launch,read,home}
 module.exports.advance = page=>page.social?page.advance():page.evaluate(()=>{
  const post=document.querySelector('[data-pressable-container],article')
- if(!post)return false
+ if(!post)return {bottom:true,hidden:document.hidden}
  let box=post.parentElement
  while(box && !(box.scrollHeight>box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY)))box=box.parentElement
  box ||= document.scrollingElement

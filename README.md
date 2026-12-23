@@ -48,8 +48,11 @@ Chế độ riêng `threads --separate` dùng Chrome không giao diện với h�
 
 Ghostty có thể hiển thị các bài đã tải trước ngay cả khi Chrome bị che kín. Nếu Chrome báo tab đang ẩn, trang web có thể tạm ngừng tải thêm dù vị trí cuộn vẫn thay đổi.
 
-- **Threads** có thể tự tải lại trang chủ khi cuộn đến cuối và không còn nhiều bài dự trữ. Dòng trạng thái phân biệt `khi cuộn` và `sau khi tải lại`. Ứng dụng giữ bài đã tải và lọc trùng. Thứ tự bài sau khi tải lại có thể thay đổi.
-- **Facebook** chờ tab hiện trở lại rồi tự thử tiếp nếu bị kẹt khi tab ẩn. Ứng dụng giữ nguyên danh sách hiện tại.
+Khi cuộn không lấy được bài mới và sắp hết bài dự trữ, ứng dụng có thể **tải lại tab trang chủ đang ẩn** của Facebook hoặc Threads. Ghostty giữ danh sách và vị trí đọc, lọc bài trùng rồi thêm bài mới vào cuối. Dòng trạng thái phân biệt `khi cuộn` và `sau khi tải lại`. Trang có thể trả về ít bài, lặp bài cũ hoặc thay đổi thứ tự. Bình luận của một số bài Facebook đã rời khỏi trang có thể không mở lại được.
+
+- Ứng dụng chờ ít nhất 12 giây giữa các lần tự tải lại, tăng dần đến 60 giây nếu không có bài mới. Khi bạn cuộn sát cuối, ứng dụng có thể hẹn thử lại một lần. Nếu vẫn chưa có bài, cuộn xuống để thử tiếp.
+- Ứng dụng tạm dừng tự tải lại khi phát hiện hộp thoại, nội dung đang soạn hoặc yêu cầu đăng nhập. Nên dùng tab riêng cho việc đọc để tránh mất nội dung chưa lưu. Cơ chế này không áp dụng cho Messenger hoặc màn hình bình luận.
+- Khi tab hiện lại, ứng dụng có thể tiếp tục cuộn bình thường. Thao tác `r` trên Threads là yêu cầu tải lại thủ công, khác với việc tự tải thêm bài.
 
 Nếu vẫn kẹt, thử để lộ một phần cửa sổ Chrome, quay lại Ghostty rồi cuộn xuống. Khi đã có thêm bài, bạn có thể tiếp tục dùng bố cục cửa sổ quen thuộc.
 

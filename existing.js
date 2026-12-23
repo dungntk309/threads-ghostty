@@ -1,6 +1,7 @@
 const exec=require('node:util').promisify(require('node:child_process').execFile)
 const script=require('node:path').join(__dirname,'chrome.jxa')
 const {home}=require('./reader')
+const {refreshHidden}=require('./recovery')
 async function call(...args){
  try{
    const res=await exec('/usr/bin/osascript',['-l','JavaScript',script,...args],{timeout:9000,maxBuffer:8*1024*1024})
@@ -56,6 +57,11 @@ async function connect(target=undefined){
      })()`
      return JSON.parse(await send('read',code))
    },
+   recover(valid){
+     return queue(()=>refreshHidden(code=>send('read',code),'https://www.threads.com',
+       ()=>!done&&url===home&&valid(),page.waitForTimeout))
+   },
+   visible(){return page.evaluate(()=>!document.hidden)},
    isGuest(){return page.evaluate(()=>!!document.querySelector('a[href*="/login"],input[type=password]'))}
  }
  return {async newPage(){return page},async close(){done=true;await page.back()}}
