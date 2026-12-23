@@ -1,10 +1,34 @@
 # Threads, Facebook và Messenger trong Ghostty
 
-Đọc bài và bình luận dạng chữ trên macOS. Messenger chỉ hiển thị danh sách và dòng xem trước.
+Đọc bài và bình luận dạng chữ trên macOS bằng phiên Chrome đang đăng nhập. Ghostty ẩn ảnh, video và GIF. Messenger chỉ hiển thị danh sách trò chuyện và dòng xem trước.
+
+## Bắt đầu nhanh
+
+Nếu chưa cài, xem [Cài đặt](#cài-đặt). Sau khi cài, mở trang chủ bạn muốn đọc trong cửa sổ Chrome thường, rồi chạy lệnh tương ứng trong Ghostty.
+
+| Lệnh | Phím chuyển nhanh | Trang cần mở trong Chrome |
+| --- | --- | --- |
+| `facebook` | `1` | [Trang chủ Facebook](https://www.facebook.com/) |
+| `threads` | `2` | [Trang chủ Threads](https://www.threads.com/) |
+| `messenger` | `3` | [Trang chủ Facebook](https://www.facebook.com/) để đọc bảng Messenger |
+
+**Bạn có thể để Ghostty che kín Chrome.** Nếu cuộn vẫn tải thêm bài, cứ dùng Chrome như bình thường. Nếu chỉ thấy vài bài hoặc phải chờ lâu, chạy `threads chrome` để kiểm tra chế độ đọc nền.
+
+### Dùng Ghostty toàn màn hình
+
+1. Nếu trình đọc đang chạy, nhấn `q` để về dòng lệnh. Chạy `threads chrome`.
+2. Nếu lệnh báo Chrome đang chạy bình thường, lưu công việc và các tab quan trọng. Thoát hẳn Chrome bằng `⌘Q`, rồi chạy lại `threads chrome`. Lệnh không tự đóng Chrome.
+3. Kiểm tra đúng hồ sơ đăng nhập và trang chủ cần đọc đã mở. Quay lại Ghostty, chạy `threads`, `facebook` hoặc `messenger`.
+
+Khi Chrome đã thoát, `threads chrome` mở hồ sơ `Default` và yêu cầu Chrome khôi phục phiên trước. **Chrome có thể không khôi phục đủ mọi tab.** Nếu dùng hồ sơ khác, hãy chọn lại hồ sơ đó. Khi Chrome đang mở, lệnh chỉ kiểm tra cấu hình của phiên hiện tại.
+
+Tùy chọn `--disable-backgrounding-occluded-windows` giúp cửa sổ bị che tiếp tục cập nhật. Đây là [tùy chọn thử nghiệm của Chromium](https://chromium.googlesource.com/chromium/src/+/main/content/browser/web_contents/web_contents_impl.cc), có thể tăng mức sử dụng CPU và pin. Nó chỉ có hiệu lực trong lần chạy Chrome đó. Sau khi thoát Chrome, mở bằng `threads chrome` để dùng lại hoặc mở theo cách thông thường để trở về mặc định.
+
+**Che cửa sổ khác với thu nhỏ vào Dock hoặc chuyển sang tab khác.** Hãy để cửa sổ Chrome mở phía sau Ghostty. Dùng `1`, `2`, `3` hoặc bấm tên ứng dụng trên dòng thứ hai để trình đọc tự chọn đúng tab mà vẫn giữ Ghostty ở phía trước.
 
 ## Cài đặt
 
-Cần Ghostty, Google Chrome, Git và Node.js 22.13 trở lên kèm npm.
+Cần macOS, Ghostty, Google Chrome, Git và Node.js 22.13 trở lên kèm npm.
 
 ```sh
 git clone https://github.com/dungntk309/threads-ghostty.git
@@ -18,72 +42,62 @@ done
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Các lệnh trên tạo liên kết tới thư mục vừa tải và giữ nguyên lệnh trùng tên nếu đã có. Nếu cần, thêm dòng `export PATH` vào `~/.zshrc` để dùng trong các phiên sau.
+Các liên kết trỏ đến thư mục vừa tải. Giữ thư mục này sau khi cài. Nếu lệnh chưa có trong phiên terminal mới, thêm dòng `export PATH` ở trên vào `~/.zshrc`. Nếu tên lệnh đã tồn tại, `ln -s` báo lỗi và giữ nguyên tệp cũ.
 
-## Sử dụng
+Để dùng phiên đăng nhập hiện tại, vào Chrome → **View → Developer → Allow JavaScript from Apple Events**. Quyền này áp dụng cho toàn trình duyệt. Nếu macOS hỏi quyền Automation khi chạy lệnh, kiểm tra ứng dụng yêu cầu là Ghostty và trình duyệt đích là Google Chrome.
 
-Mở [Threads](https://www.threads.com/) hoặc [Facebook](https://www.facebook.com/) trong cửa sổ Chrome thường, rồi chạy lệnh tương ứng trong Ghostty. Messenger dùng chung tab Facebook. Nếu dùng cả hai trang, bạn có thể mở chúng trong cùng một cửa sổ. Ứng dụng tự chọn tab khi bạn chuyển chế độ.
+**Quyền riêng tư.** Trình đọc cuộn và chuyển trang trong tab Chrome có sẵn. Chrome vẫn có thể tải media. Nên dành riêng tab này cho việc đọc, tránh để bản nháp chưa lưu. Messenger chỉ mở bảng xem trước trên Facebook, không tự mở hội thoại hay gửi tin nhắn.
 
-**Bạn có thể để Chrome phía sau Ghostty.** Không cần chia màn hình hay chừa một phần cửa sổ Chrome khi mọi thứ vẫn chạy bình thường.
+### Cập nhật bản đã cài
 
-| Lệnh | Phím trong ứng dụng | Tab Chrome |
+Nhấn `q`, vào thư mục đã clone rồi chạy các lệnh sau. Các liên kết đã tạo vẫn dùng được nếu thư mục không đổi.
+
+```sh
+git pull --ff-only
+npm ci
+npm test
+```
+
+Sau đó chạy lại lệnh đọc bạn muốn dùng.
+
+## Điều khiển
+
+| Thao tác | Kết quả |
+| --- | --- |
+| Cuộn chuột, `↑` / `↓`, `Space` | Cuộn theo dòng hoặc xuống một trang |
+| Bấm một lần, `j` / `k` | Chọn bài có dấu ▶ |
+| Nhấp đúp hoặc `Enter` | Xem bình luận trên Facebook hoặc Threads |
+| `Esc` hoặc **← Quay lại** | Quay về vị trí bài gốc |
+| `r` hoặc nút ở góc trên bên phải | Làm mới theo từng ứng dụng |
+| `1` / `2` / `3` | Chuyển ứng dụng và giữ vị trí đọc trong phiên |
+| `q` | Thoát trình đọc, để Chrome tiếp tục chạy |
+
+Khi chuyển ứng dụng từ màn hình bình luận, trình đọc đóng phần bình luận và giữ vị trí bài gốc. Messenger cập nhật danh sách khi bạn quay lại. Nếu có nhiều tab cùng loại, trình đọc ưu tiên tab đang được chọn và cửa sổ có cả hai trang chủ.
+
+## Tải thêm và làm mới
+
+| Ứng dụng | Tải trước | Khi nhấn `r` trên trang chính |
 | --- | --- | --- |
-| `facebook` | 1 | Facebook |
-| `threads` | 2 | Threads |
-| `messenger` | 3 | Bảng xem trước trên Facebook |
+| Threads | Mục tiêu 12 bài mỗi đợt, dự trữ khoảng 20 bài, tải tiếp khi còn 5 bài hoặc ít hơn | Tải lại từ đầu và lọc các mã bài đã tải trong phiên, kể cả bài tải trước chưa đọc |
+| Facebook | Mục tiêu 5 bài có chữ mỗi đợt, tải tiếp khi còn 2 bài hoặc ít hơn | Tìm thêm bài và giữ danh sách hiện tại |
+| Messenger | Đọc các dòng xem trước trong bảng Messenger | Đọc lại danh sách, không mở chat |
 
-Có thể bấm tên trên dòng thứ hai để chuyển. Ứng dụng không tạo tab mới hoặc đưa Chrome lên phía trước. Với nhiều tab cùng loại, ứng dụng ưu tiên tab đang được chọn và cửa sổ chứa cả hai trang chủ. Trong một phiên, ứng dụng nhớ tab và vị trí đọc của từng feed. Chuyển khi đang đọc bình luận sẽ đóng phần bình luận và giữ vị trí bài gốc. Messenger đọc lại danh sách khi quay lại. Phím q kết thúc phiên và để nguyên tab vừa chọn. Không áp dụng cho chế độ `threads --separate`.
+Các con số trên là mục tiêu. Bạn đọc được bài ngay khi ứng dụng nhận được. Số lượng thực tế tùy nội dung trang. Nhấn `q` để kết thúc phiên và xóa danh sách mã bài đã nhớ.
 
-Để dùng phiên đăng nhập hiện tại, trong Chrome hãy bật **View → Developer → Allow JavaScript from Apple Events**. Quyền áp dụng cho toàn trình duyệt. Nếu macOS yêu cầu quyền Automation, ứng dụng gửi lệnh là Ghostty khi chạy từ Ghostty.
+Trình đọc chỉ đếm phản hồi có chữ đã tải. Facebook có thể gỡ bài khỏi trang khi bạn cuộn xa. Ứng dụng sẽ tìm lại bài ở vị trí cũ khi mở bình luận, nhưng có thể không tìm được nếu bố cục đã đổi.
 
-Chỉ chữ được hiển thị trong Ghostty. Chrome vẫn có thể tải media. Tab nền sẽ cuộn và chuyển trang khi bạn đọc. Esc hoặc q từ màn hình bình luận đưa tab về trang chủ. Tránh dùng tab này cho việc khác trong lúc đọc.
+### Khi cuộn đến cuối mà chưa có bài mới
 
-- Cuộn chuột, ↑ ↓ hoặc Space để đọc.
-- Bấm chuột vào bài hoặc dùng j / k để chọn. Dấu ▶ chỉ bài đang chọn. Nhấp đúp vào bài hoặc nhấn Enter để xem bình luận. Bấm ← Quay lại ở đầu màn hình hoặc nhấn Esc để trở về đúng bài vừa chọn. Số phản hồi đã tải chỉ tính những phản hồi có chữ.
-- Nhấn `r` để tải lại Threads hoặc đọc thêm từ tab Facebook. Trong Messenger, `r` cập nhật danh sách xem trước. Nhấn `q` để thoát.
+- **Dòng trạng thái báo `khi cuộn`** nghĩa là ứng dụng lấy thêm bài từ trang đang mở. Nếu báo `sau khi tải lại`, ứng dụng đã tải lại trang chủ đang ẩn, giữ danh sách cũ trong Ghostty và lọc bài trùng. Thứ tự bài có thể thay đổi.
+- **Nếu ứng dụng đang chờ thử lại**, khoảng nghỉ giữa các lần tự tải lại bắt đầu từ 12 giây và tăng đến 60 giây khi chưa có bài mới. Cuộn sát cuối có thể kích hoạt thêm một lần thử. Nếu vẫn kẹt, kiểm tra bằng `threads chrome` hoặc thử để lộ một phần cửa sổ Chrome rồi cuộn tiếp.
+- **Nếu ứng dụng tạm dừng**, kiểm tra hộp thoại, nội dung đang soạn hoặc yêu cầu đăng nhập trong Chrome. Trình đọc không tự tải lại khi phát hiện các trạng thái này. Chế độ tự tải lại không áp dụng cho Messenger hoặc màn hình bình luận.
+- **Nếu vừa khởi động lại Chrome**, nhấn `q` rồi chạy lại lệnh đọc để kết nối với các tab đã khôi phục.
 
-Chế độ riêng `threads --separate` dùng Chrome không giao diện với hồ sơ riêng, không cần Apple Events. Dùng `threads login --separate` để đăng nhập riêng.
+## Chế độ riêng cho Threads
 
-## Đọc khi Chrome bị che kín trên macOS
-
-Nếu chỉ thấy vài bài hoặc tải thêm quá chậm khi dùng Ghostty toàn màn hình, thử khởi động Chrome bằng lệnh bên dưới.
-
-1. Lưu công việc trong Chrome và thoát hẳn bằng `⌘Q` khi thuận tiện.
-2. Chạy `threads chrome` trong Ghostty. Lệnh mở Chrome với hồ sơ `Default` và yêu cầu khôi phục phiên trước. Nếu dùng hồ sơ khác, chọn đúng hồ sơ trong Chrome và mở trang chủ muốn đọc.
-3. Quay lại Ghostty và chạy `threads`, `facebook` hoặc `messenger`. Nếu trình đọc đã chạy từ trước khi Chrome khởi động lại, nhấn `q` và chạy lại lệnh.
-
-Lệnh không tự thoát Chrome. Nếu Chrome đã mở, lệnh chỉ kiểm tra tùy chọn khởi động. Tùy chọn `--disable-backgrounding-occluded-windows` áp dụng cho phiên Chrome đó, có thể làm tăng tải CPU và hao pin. Để trở về mặc định, thoát Chrome rồi mở lại theo cách thông thường.
-
-Theo [mã nguồn Chromium](https://chromium.googlesource.com/chromium/src/+/main/content/browser/web_contents/web_contents_impl.cc), đây là tùy chọn thử nghiệm dành cho cửa sổ bị che. Nó không giữ mọi tab ở trạng thái hoạt động. Hãy giữ tab ứng dụng được chọn trong cửa sổ Chrome và tránh thu nhỏ cửa sổ vào Dock. Lệnh chuyển ứng dụng trong Ghostty tự chọn tab tương ứng.
-
-## Khi cuộn đến cuối mà chưa có bài mới
-
-Ghostty có thể hiển thị các bài đã tải trước ngay cả khi Chrome bị che kín. Nếu Chrome báo tab đang ẩn, trang web có thể tạm ngừng tải thêm dù vị trí cuộn vẫn thay đổi.
-
-Khi cuộn không lấy được bài mới và sắp hết bài dự trữ, ứng dụng có thể **tải lại tab trang chủ đang ẩn** của Facebook hoặc Threads. Ghostty giữ danh sách và vị trí đọc, lọc bài trùng rồi thêm bài mới vào cuối. Dòng trạng thái phân biệt `khi cuộn` và `sau khi tải lại`. Trang có thể trả về ít bài, lặp bài cũ hoặc thay đổi thứ tự. Bình luận của một số bài Facebook đã rời khỏi trang có thể không mở lại được.
-
-- Ứng dụng chờ ít nhất 12 giây giữa các lần tự tải lại, tăng dần đến 60 giây nếu không có bài mới. Khi bạn cuộn sát cuối, ứng dụng có thể hẹn thử lại một lần. Nếu vẫn chưa có bài, cuộn xuống để thử tiếp.
-- Ứng dụng tạm dừng tự tải lại khi phát hiện hộp thoại, nội dung đang soạn hoặc yêu cầu đăng nhập. Nên dùng tab riêng cho việc đọc để tránh mất nội dung chưa lưu. Cơ chế này không áp dụng cho Messenger hoặc màn hình bình luận.
-- Khi tab hiện lại, ứng dụng có thể tiếp tục cuộn bình thường. Thao tác `r` trên Threads là yêu cầu tải lại thủ công, khác với việc tự tải thêm bài.
-
-Nếu vẫn kẹt, thử để lộ một phần cửa sổ Chrome, quay lại Ghostty rồi cuộn xuống. Khi đã có thêm bài, bạn có thể tiếp tục dùng bố cục cửa sổ quen thuộc.
-
-## Tải trước và làm mới Threads
-
-Ứng dụng hiển thị ngay các bài đầu tiên rồi cuộn tab Chrome theo từng đợt, mỗi đợt nhắm tới 12 bài mới. Khi đã tích được ít nhất 20 bài bên dưới màn hình, ứng dụng dừng tải trước. Khi còn 5 bài hoặc ít hơn, cuộn xuống sẽ kích hoạt đợt mới. Các bài vừa nhận được có thể đọc ngay. Dòng trạng thái hiển thị số bài tăng dần trong đợt hiện tại.
-
-Ứng dụng dừng sớm nếu Threads không trả thêm bài. Khi mở bình luận trong phiên Chrome hiện tại, ứng dụng dừng cuộn trang chủ và tiếp tục kiểm tra số bài dự trữ khi bạn quay lại.
-
-Trên trang chủ Threads, nhấp **↻ Tải lại** ở góc trên bên phải hoặc nhấn r để tải trang mới từ đầu. Trong cùng phiên, ứng dụng nhớ mã của những bài đã tải trước khi bạn bấm r, kể cả bài tải trước chưa đọc. Các bài này không lặp lại trong kết quả mới. Thoát bằng q sẽ xóa danh sách mã. Nếu Threads không trả bài khác, ứng dụng hiển thị thông báo để bạn thử lại.
-
-## Facebook và Messenger
-
-- `facebook` đọc bài có chữ, cuộn để lấy thêm từ trang. Nhấp đúp hoặc Enter mở bình luận nếu bài còn trên trang và có nút bình luận. Esc quay lại. Một số dạng bài, bình luận bị thu gọn hoặc nội dung chưa tải trên web có thể không hiện.
-- `messenger` dùng bảng Messenger trên thanh đầu trang Facebook. Chương trình chỉ mở danh sách, không mở hội thoại hoặc gửi tin nhắn. Cuộn để xem thêm dòng, r đọc lại danh sách và q thoát. Nút Đọc lại cập nhật từ trang đang có. Nếu chương trình đã mở bảng, nó sẽ thử đóng bảng khi thoát.
-
-Facebook tải trước theo đợt khoảng 5 bài có chữ và bắt đầu lấy thêm khi còn 2 bài dưới màn hình. Khi mở bình luận của bài đã rời khỏi vùng hiển thị, ứng dụng thử tìm lại bài ở vị trí cũ. Bố cục thay đổi có thể khiến thao tác này không tìm được bài.
+Dùng `threads login --separate` để đăng nhập vào hồ sơ riêng. Đóng cửa sổ đăng nhập rồi chạy `threads --separate`. Chế độ này chạy Chrome không giao diện, không cần Apple Events và không hỗ trợ chuyển sang Facebook hay Messenger bằng phím số.
 
 ## Kiểm thử
 
 - `npm test` chạy kiểm thử cục bộ. `npm run test:live` mở Chrome với hồ sơ tạm.
-- Các tệp `check-*.js` thao tác trên tab Chrome đang đăng nhập. Chúng có thể cuộn trang, tải lại hoặc mở bình luận. Chạy `node check-native.js` để kiểm tra riêng thao tác cuộn Threads không tải lại, `node check-scroll.js` để thử ba lượt tải trên Threads hoặc `node check-facebook.js` để kiểm tra cuộn Facebook.
+- Các tệp `check-*.js` thao tác trên tab Chrome đang đăng nhập, có thể cuộn trang, tải lại hoặc mở bình luận. Dùng `node check-native.js` để thử cuộn Threads không tải lại, `node check-scroll.js` để thử ba lượt tải Threads hoặc `node check-facebook.js` để thử cuộn Facebook.
