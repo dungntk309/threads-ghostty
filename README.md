@@ -129,7 +129,7 @@ Ván đang chơi và kỷ lục tự lưu trong `~/Library/Application Support/t
 
 Đẩy thùng và Rắn săn mồi mặc định chỉ dùng chữ. Nhấn `t` để đổi sang hình vẽ, game nhớ lựa chọn này. Hình vẽ dùng được cả trong tmux. Khi cửa sổ không đủ chỗ thì vẫn hiện chữ.
 
-Bàn chơi tự co theo cửa sổ. Rắn săn mồi cũng thu nhỏ như Tetris khi thiếu chỗ. Dò mìn 16×16 cần cửa sổ rộng ít nhất 40 cột. Tetris dùng khối thu nhỏ khi cửa sổ thấp hơn 28 dòng. Chế độ `--separate` không có game.
+Bàn chơi tự co theo cửa sổ. Rắn săn mồi chỉ chuyển sang khối thu nhỏ khi cửa sổ thấp hơn 20 dòng. Dò mìn 16×16 cần cửa sổ rộng ít nhất 40 cột. Tetris dùng khối thu nhỏ khi cửa sổ thấp hơn 28 dòng. Chế độ `--separate` không có game.
 
 ## Nhắn tin Messenger
 

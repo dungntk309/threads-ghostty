@@ -47,9 +47,9 @@ test('A save opens paused, a damaged one is dropped, and the board fits',()=>{
  const b=steps(s.key(fresh(),UP),3)
  assert.deepEqual(s.restore(JSON.parse(JSON.stringify(b))),{...b,paused:true})
  for(const bad of [null,{},{...b,body:[1]},{...b,body:[1,2,2]},{...b,body:[1,2,9]},{...b,food:b.body[0]},{...b,dir:[1,1]}])assert.equal(s.restore(bad),null)
- for(const [w,h,height] of [[82,34,14],[32,34,7],[20,8,7]]){
+ for(const [w,h,height] of [[82,34,14],[29,49,14],[20,8,7]]){
    const v=s.view(b,w,h),drawn=s.view(s.key(b,'t'),w,h,null,true)
-   assert.ok(drawn.width<=w&&drawn.height<=h&&!!drawn.image===w>=40)
+   assert.ok(drawn.width<=w&&drawn.height<=h&&!!drawn.image)
    assert.ok(v.width<=w&&v.height===height&&!v.image)
    for(const r of v.rows)assert.equal(r.replace(/\x1b\[[\d;]*m/g,'').length,v.width)
  }

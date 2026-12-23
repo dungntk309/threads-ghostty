@@ -1,4 +1,4 @@
-const {arrows,canvas,half,paint}=require('./board')
+const {arrows,half,paint}=require('./board')
 const art=require('./art')
 const COLS=20,ROWS=14,POINTS=10
 const LEFT=[-1,0],RIGHT=[1,0]
@@ -43,19 +43,21 @@ function restore(raw){
    !Array.isArray(dir)||!Object.values(arrows).some(a=>a[0]===dir[0]&&a[1]===dir[1])||!count(score)||!over&&(!cell(food)||body.includes(food)))return null
  return {body,dir,turns:[],food,score,best:Math.max(score,count(raw.best)?raw.best:0),style:raw.style===1?1:0,paused:!over,over}
 }
-// Plain characters by default, two board rows in one line when there is little
-// room. t shows a picture where the window can.
+// Plain characters by default, with one column for each cell in a narrow window.
+// Only a window that is too short puts two board rows in one line.
+// t shows a picture, as large as fits, where the window can.
 const GROUND='38;5;237'
 function view(b,w,h,variant,pictures){
- if(b.style&&pictures&&w>=COLS*2&&h>=ROWS)return canvas(art.snake({...b,cols:COLS,rows:ROWS}),COLS,ROWS,w>=COLS*4&&h>=ROWS*2?2:1)
- const large=w>=COLS*2&&h>=ROWS,look=Array(COLS*ROWS).fill(null),rows=[]
+ const wide=Math.min(COLS*4,w,Math.floor(h/ROWS*COLS*2)),lines=Math.round(wide*ROWS/COLS/2)
+ if(b.style&&pictures&&wide>=COLS&&lines<=h)return {image:art.snake({...b,cols:COLS,rows:ROWS}),rows:Array(lines).fill(' '.repeat(wide)),width:wide,height:lines}
+ const text=h>=ROWS,gap=text&&w>=COLS*2?' ':'',look=Array(COLS*ROWS).fill(null),rows=[]
  b.body.forEach((v,i)=>look[v]=i?['38;5;250','o']:b.over?['38;5;174','x']:['38;5;110','@'])
  if(b.food!=null)look[b.food]=['38;5;180','*']
- for(let y=0;y<ROWS;y+=large?1:2)rows.push(Array.from({length:COLS},(_,x)=>{
+ for(let y=0;y<ROWS;y+=text?1:2)rows.push(Array.from({length:COLS},(_,x)=>{
    const i=y*COLS+x
-   return large?(look[i]?paint('1;'+look[i][0],look[i][1]):paint('2','.'))+' ':half(look[i]?.[0]||GROUND,look[i+COLS]?.[0]||GROUND)
+   return text?(look[i]?paint('1;'+look[i][0],look[i][1]):paint('2','.'))+gap:half(look[i]?.[0]||GROUND,look[i+COLS]?.[0]||GROUND)
  }).join(''))
- return {rows,width:large?COLS*2:COLS,height:rows.length}
+ return {rows,width:COLS*(gap?2:1),height:rows.length}
 }
 const begun=b=>b.score>0||b.body[0]!==ROWS/2*COLS+5
 module.exports={COLS,ROWS,LEFT,RIGHT,step,delay,
