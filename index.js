@@ -19,6 +19,7 @@ const modes=['facebook','threads','messenger']
 const labels=['Facebook','Threads','Messenger']
 const tabs=[...labels,'Game']
 const {arcade}=require('./arcade')
+const easel=require('./art').easel(render,!!process.env.TMUX)
 const {pack}=require('./board')
 // The game covers the current page, which stays as it is underneath.
 let games=null,playing=false,gameHits=[],gameTimer
@@ -169,6 +170,14 @@ function renderGame(){
  const left=Math.max(0,Math.floor((out.columns-w-2)/2))
  const {nav,hits}=tabBar(left,w,modes.length)
  const page=games.draw(w,h)
+ if(page.cover){
+   gameHits=[]
+   const rows=page.rows.concat(Array(out.rows).fill('')).slice(0,out.rows)
+   const seq=display.frame(rows,pictures.draw([])+easel.clear())
+   if(seq)out.write(seq)
+   clearTimeout(gameTimer)
+   return
+ }
  const back=page.back?(w>=page.title.length+32?'← Game khác   ·   ':'← '):''
  const title=(back+page.title).slice(0,w)
  const button=page.back&&w>=title.length+14?'[ ↻ Ván mới ]':''
@@ -176,6 +185,15 @@ function renderGame(){
  if(page.back)gameHits.push({x1:left+1,x2:left+(back.length>2?11:title.length),y1:1,y2:1,key:'m'})
  if(button)gameHits.push({x1:left+w-button.length+1,x2:left+w,y1:1,y2:1,key:'r'})
  for(const t of page.hits)if(t.y1<=h)gameHits.push({...t,x1:left+t.x1,x2:left+t.x2,y1:t.y1+2,y2:t.y2+2})
+ const image=page.image
+ let drawn=''
+ if(image){
+   if(pictures.inline)pictures.enable()
+   drawn=easel.draw({...image,x:left+image.x,y:image.y+2})
+   easel.cells(image)?.forEach((row,i)=>{page.rows[image.y-1+i]=' '.repeat(image.x-1)+row})
+ }else drawn=easel.clear()
+ // tmux needs the picture before the cells that point to it.
+ if(pictures.inline&&drawn){out.write(drawn);drawn=''}
  const body=page.rows.slice(0,h)
  while(body.length<h)body.push('')
  // A long message uses the empty lines below the board.
@@ -184,7 +202,7 @@ function renderGame(){
  if(extra>0&&body.slice(-extra).every(line=>!line))body.splice(-extra,extra,...message.splice(0,extra).map(line=>paint('33',line)))
  const rows=[paint('1',title)+' '.repeat(w-title.length-button.length)+(button&&paint('1;36;7',button)),nav,
    ...body,paint('33',message[0]||''),paint('2',pack(page.help.split('   '),w,'   ')[0])]
- const seq=display.frame(rows.slice(0,out.rows).map(s=>' '.repeat(left)+s),pictures.draw([]))
+ const seq=display.frame(rows.slice(0,out.rows).map(s=>' '.repeat(left)+s),pictures.draw([])+drawn)
  if(seq)out.write(seq)
  clearTimeout(gameTimer)
  const wait=games.wait()
@@ -198,7 +216,7 @@ function openGame(){
  // Leave a conversation first, so new messages are not marked as read.
  if(inbox&&parent&&!switching)key('b')
  if(!games){
-   games=arcade()
+   games=arcade(undefined,undefined,easel.works)
    setInterval(()=>{if(playing&&games.running())render()},1000).unref()
  }
  games.resume()
@@ -212,7 +230,7 @@ function closeGame(next=command){
  games.leave()
  playing=false
  clearTimeout(gameTimer)
- out.write('\x1b[?1004l')
+ out.write(easel.clear()+'\x1b[?1004l')
  if(!switching&&(next!==command||!ctx))return switchTo(next)
  render()
 }
@@ -432,7 +450,7 @@ async function quit(){
  preview.clear()
  if(active){
    input.setRawMode(false); input.pause()
-   out.write(pictures.clear()+'\x1b[?1004l\x1b[?2004l\x1b[?1000l\x1b[?1006l\x1b[?25h\x1b[?1049l')
+   out.write(pictures.clear()+easel.clear()+'\x1b[?1004l\x1b[?2004l\x1b[?1000l\x1b[?1006l\x1b[?25h\x1b[?1049l')
    if(pictures.inline&&images)await new Promise(done=>setTimeout(done,60))
    pictures.restore()
    pictures.clicks(false)

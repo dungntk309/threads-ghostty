@@ -65,13 +65,20 @@ async function child(mode){
  assert.ok(rows.every(line=>line.length<=32),rows.join('\n'))
  assert.ok(find('[ ↻ Ván mới ]')[1]===1&&find('← 2048')[1]===1&&find('Cao nhất')[1]>0,rows.join('\n'))
  click(...find('← 2048'));await wait()
- for(const name of ['Dò mìn','Sudoku','Tetris','Xếp kẹo']){
+ for(const name of ['Dò mìn','Sudoku','Tetris','Xếp kẹo','Đẩy thùng','Xếp màu vào ống','Rắn săn mồi']){
    click(...find(name));await wait()
    if(process.env.SHOW)console.error(rows.join('\n'))
    assert.equal(find('quá nhỏ')[1],0,rows.join('\n'))
    input.emit('data','m');await wait()
  }
  out.columns=90;out.emit('resize');await wait()
+ click(...find('Xếp kẹo'));await wait()
+ if(process.env.SHOW)console.error('QUIET\n'+rows.join('\n'))
+ assert.ok(find('OK')[1]>0&&find('Xếp kẹo')[1]===1&&find('4 Game')[1]===2&&find('[ ↻ Ván mới ]')[1]===1&&find('Còn 14 lượt')[1]>0&&find('g Gợi ý')[1]>0,rows.join('\n'))
+ input.emit('data','z');await wait()
+ if(process.env.SHOW)console.error('COVER\n'+rows.join('\n'))
+ assert.ok(rows[0].startsWith('$ npm test')&&!/Game|Facebook|kẹo|Điểm/.test(rows.join('')),rows.join('\n'))
+ input.emit('data','z');input.emit('data','m');await wait()
  click(...find('Tetris'));await wait()
  input.emit('data','p');await wait()
  const falling=rows.join('\n')

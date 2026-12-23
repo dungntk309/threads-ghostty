@@ -94,8 +94,15 @@ function placements(){
 }
 // tmux drops picture commands and does not know where pictures are. Send them
 // through its passthrough and mark their position with Unicode placeholders.
-const marks=[...'\u0305\u030D\u030E\u0310\u0312\u033D\u033E\u033F\u0346\u034A\u034B\u034C\u0350\u0351\u0352\u0357\u035B\u0363\u0364\u0365\u0366\u0367\u0368\u0369\u036A\u036B\u036C\u036D\u036E\u036F\u0483\u0484\u0485\u0486\u0487\u0592']
+// Up to 80 columns and rows, in the order that the Kitty protocol defines.
+const marks=[...'\u0305\u030D\u030E\u0310\u0312\u033D\u033E\u033F\u0346\u034A\u034B\u034C\u0350\u0351\u0352\u0357\u035B\u0363\u0364\u0365\u0366\u0367\u0368\u0369\u036A\u036B\u036C\u036D\u036E\u036F\u0483\u0484\u0485\u0486\u0487\u0592\u0593\u0594\u0595\u0597\u0598\u0599\u059C\u059D\u059E\u059F\u05A0\u05A1\u05A8\u05A9\u05AB\u05AC\u05AF\u05C4\u0610\u0611\u0612\u0613\u0614\u0615\u0616\u0617\u0657\u0658\u0659\u065A\u065B\u065D\u065E\u06D6\u06D7\u06D8\u06D9\u06DA\u06DB\u06DC\u06DF\u06E0\u06E1\u06E2']
 const pass=seq=>[...seq.matchAll(/\x1b_G.*?\x1b\\/gs)].map(m=>'\x1bPtmux;'+m[0].replaceAll('\x1b','\x1b\x1b')+'\x1b\\').join('')
+// Text cells that stand for one picture. Their color holds its number.
+function holders(id,cols,rows){
+ const color='\x1b[38;2;'+(id>>16)+';'+(id>>8&255)+';'+(id&255)+'m'
+ return Array.from({length:rows},(_,r)=>color+marks.slice(0,cols).map(c=>'\u{10EEEE}'+marks[r]+c).join('')+'\x1b[39m')
+}
+const virtual=(data,id,cols,rows)=>pass(kitty(data,id,1,1,cols,rows).replace('p=1,a=T,','p=1,U=1,a=T,'))
 function placeholders(){
  const ids=new Map(),sent=new Map()
  let next=310000
@@ -107,9 +114,7 @@ function placeholders(){
  }
  function cells(src,cols,rows){
    if(!ids.has(src))ids.set(src,next++)
-   const id=ids.get(src)
-   const color='\x1b[38;2;'+(id>>16)+';'+(id>>8&255)+';'+(id&255)+'m'
-   return Array.from({length:rows},(_,r)=>color+marks.slice(0,cols).map(c=>'\u{10EEEE}'+marks[r]+c).join('')+'\x1b[39m')
+   return holders(ids.get(src),cols,rows)
  }
  function draw(items){
    let seq=''
@@ -117,7 +122,7 @@ function placeholders(){
      const id=ids.get(a.src),size=a.cols+'x'+a.rows
      if(id==null||sent.get(id)===size)continue
      seq+=sent.has(id)?pass(`\x1b_Ga=p,U=1,i=${id},p=1,c=${a.cols},r=${a.rows},q=2;\x1b\\`):
-       pass(kitty(a.data,id,1,1,a.cols,a.rows).replace('p=1,a=T,','p=1,U=1,a=T,'))
+       virtual(a.data,id,a.cols,a.rows)
      sent.set(id,size)
    }
    return seq
@@ -186,4 +191,4 @@ function pictures(render,tmux=!!process.env.TMUX,load){
    enable:()=>gate?.on(),restore:()=>gate?.off(),clicks:on=>gate?.clicks(on)
  }
 }
-module.exports={pictures,thumbnail,original,placements,placeholders,kitty,allowed}
+module.exports={pictures,thumbnail,original,placements,placeholders,holders,virtual,pass,kitty,allowed}

@@ -108,6 +108,24 @@ test('Falling keeps its own time, pauses on leave or blur, and resumes with p',t
  games.key('p');games.key(' ');games.key('r')
  assert.match(games.draw(80,40).status,/Nhấn r lần nữa/)
 })
+test('z hides any game behind test output, stops its clock, and only z returns',t=>{
+ const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'ghostty-game-'))
+ t.after(()=>fs.rmSync(dir,{recursive:true}))
+ let time=0
+ const games=arcade(dir,()=>time)
+ for(const k of ['j','\r','\r'])games.key(k)
+ time+=3000
+ const before=plain(games.draw(80,34).rows)
+ games.key('z')
+ for(const k of ['\x1b','q','1','m','\r'])assert.equal(games.key(k),undefined)
+ const page=games.draw(80,34)
+ assert.equal(page.cover,true)
+ assert.doesNotMatch(plain(page.rows)+page.title+page.help,/Dò mìn|Game|■/)
+ assert.deepEqual([games.running(),games.wait()],[false,null])
+ time+=60000
+ games.key('z')
+ assert.equal(plain(games.draw(80,34).rows),before)
+})
 test('A click reaches the cell under it, right click flags, a small window blocks input',t=>{
  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'ghostty-game-'))
  t.after(()=>fs.rmSync(dir,{recursive:true}))

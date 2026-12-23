@@ -37,6 +37,11 @@ function grid(cells,{cols,width=3,tall=1,every=1,strong=0}){
  }
  return {rows,xs,ys,cols,width:xs.length,height:rows.length}
 }
+// Two board rows in one character, for short windows. An empty half has no color.
+const half=(top,low)=>top&&low?top===low?paint(top,'█'):paint(top+';'+low.replace(/^3/,'4'),'▀'):top||low?paint(top||low,top?'▀':'▄'):null
+// An empty area for a picture of the board, with the same cells for clicks.
+const canvas=(image,cols,lines,scale)=>({image,cols,width:cols*2*scale,height:lines*scale,rows:Array(lines*scale).fill(' '.repeat(cols*2*scale)),
+ xs:Array.from({length:cols*2*scale},(_,x)=>Math.floor(x/2/scale)),ys:Array.from({length:lines*scale},(_,y)=>Math.floor(y/scale))})
 // Put whole parts on each line, so that nothing is cut in a narrow window.
 function pack(parts,w,gap){
  const lines=[]
@@ -47,4 +52,4 @@ function pack(parts,w,gap){
  }
  return lines.map(line=>line.slice(0,w))
 }
-module.exports={pack,paint,arrows,clock,grid}
+module.exports={canvas,half,pack,paint,arrows,clock,grid}

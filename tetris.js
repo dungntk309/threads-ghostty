@@ -1,4 +1,4 @@
-const {paint,arrows}=require('./board')
+const {half,paint,arrows}=require('./board')
 const COLS=10,ROWS=20
 const NAMES='IOTSZJL',COLORS=['0','36','33','35','32','31','34','38;5;215']
 // Cells of each piece inside a square box of the given size.
@@ -90,10 +90,8 @@ function view(b,w,h){
    // Two board rows share one line, so a short window still gets square cells.
    const color=c=>c.v&&!c.ghost?COLORS[c.v]:null
    for(let y=0;y<ROWS;y+=2)rows.push(Array.from({length:COLS},(_,x)=>{
-     const a=cells[y*COLS+x],z=cells[(y+1)*COLS+x],top=color(a),low=color(z)
-     if(top&&low)return top===low?paint(top,'█'):paint(top+';'+low.replace(/^3/,'4'),'▀')
-     if(top||low)return paint(top||low,top?'▀':'▄')
-     return a.ghost||z.ghost?paint('2','·'):' '
+     const a=cells[y*COLS+x],z=cells[(y+1)*COLS+x]
+     return half(color(a),color(z))||(a.ghost||z.ghost?paint('2','·'):' ')
    }).join(''))
  }
  const inner=large?COLS*2:COLS,bar='─'.repeat(inner),side=w>=inner+12

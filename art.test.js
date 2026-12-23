@@ -1,0 +1,63 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs'),path=require('node:path')
+const {easel}=require('./art'),{arcade}=require('./arcade')
+const settle=()=>new Promise(r=>setTimeout(r,5))
+const at=svg=>({svg,x:3,y:4,cols:20,rows:7})
+
+test('The old picture stays until the next one is ready, outdated ones are skipped',async()=>{
+ const asked=[]
+ let done,drawn=0
+ const e=easel(()=>drawn++,false,svg=>{asked.push(svg);return new Promise(r=>done=()=>r(Buffer.from(svg)))})
+ assert.equal(e.draw(at('one')),'')
+ done();await settle()
+ assert.equal(drawn,1)
+ assert.match(e.draw(at('one')),/a=T.*i=330001/)
+ assert.match(e.draw(at('one')),/a=p,i=330001/)
+ for(const next of ['two','three'])assert.match(e.draw(at(next)),/a=p,i=330001/)
+ done();await settle()
+ e.draw(at('three'));done();await settle()
+ assert.deepEqual(asked,['one','two','three'])
+ assert.match(e.draw(at('three')),/i=330002.*a=d,d=I,i=330001/s)
+ assert.match(e.draw(null),/a=d,d=I,i=330002/)
+ assert.equal(e.clear(),'')
+})
+test('In tmux a picture is sent through, then shown by text cells, and the old one leaves a frame later',async()=>{
+ const e=easel(()=>{},true,async svg=>Buffer.from(svg)),size={cols:80,rows:28},want=svg=>({svg,x:1,y:1,...size})
+ e.draw(want('one'));await settle()
+ assert.equal(e.cells(size),null)
+ assert.match(e.draw(want('one')),/^\x1bPtmux;\x1b\x1b_Gp=1,U=1,a=T.*i=330001,c=80,r=28/)
+ const rows=e.cells(size)
+ assert.equal(rows.length,28)
+ for(const row of rows)assert.equal([...row].filter(c=>c==='\u{10EEEE}').length,80)
+ assert.equal(new Set(rows[0].match(/\u{10EEEE}../gu)).size,80)
+ assert.equal(e.cells({cols:40,rows:14}),null)
+ e.draw(want('two'));await settle()
+ assert.doesNotMatch(e.draw(want('two')),/a=d/)
+ assert.match(e.draw(want('two')),/a=d,d=I,i=330001/)
+ assert.match(e.clear(),/^\x1bPtmux;.*a=d,d=I,i=330002/)
+})
+test('A failed picture turns pictures off',async()=>{
+ const e=easel(()=>{},false,async()=>{throw Error('sharp')})
+ e.draw(at('one'));await settle()
+ assert.equal(e.works(),false)
+})
+test('t draws both boards for real, remembers it, and z hides the picture',async t=>{
+ const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'ghostty-game-'))
+ t.after(()=>fs.rmSync(dir,{recursive:true}))
+ for(const id of ['sokoban','snake']){
+   fs.writeFileSync(path.join(dir,'last.json'),JSON.stringify(id))
+   const open=(can=true)=>{const g=arcade(dir,()=>0,()=>can);g.key('\r');return g}
+   let g=open()
+   assert.equal(g.draw(82,34).image,null)
+   g.key('t');g.leave();g=open()
+   const {image,rows}=g.draw(82,34)
+   const {width,height}=await require('sharp')(Buffer.from(image.svg)).metadata()
+   // One terminal row is about as tall as two columns are wide.
+   assert.equal(width/height,image.cols/2/image.rows)
+   assert.ok(rows.slice(2).every(row=>!row.trim()))
+   assert.equal(open(false).draw(82,34).image,null)
+   g.key('z')
+   assert.ok(!g.draw(82,34).image)
+ }
+})

@@ -72,7 +72,7 @@ Sau đó chạy lại lệnh đọc bạn muốn dùng.
 | `Esc` hoặc **← Quay lại** | Quay về vị trí bài gốc |
 | `r` hoặc nút ở góc trên bên phải | Làm mới theo từng ứng dụng |
 | `1` / `2` / `3` | Chuyển ứng dụng và giữ vị trí đọc trong phiên |
-| `4` | [Chơi game](#chơi-game): 2048, Dò mìn, Sudoku, Tetris, Xếp kẹo |
+| `4` | [Chơi game](#chơi-game): 2048, Dò mìn, Sudoku, Tetris, Xếp kẹo, Đẩy thùng, Xếp màu vào ống, Rắn săn mồi |
 | **Xem thêm** hoặc `x` | Mở bài dài. Bấm **Thu gọn** để trở về bản rút gọn |
 | Bấm tiêu đề có ▾ hoặc ▸ | Thu gọn hoặc mở nhánh phản hồi đã tải |
 | **Ảnh tắt** / **Ảnh bật** hoặc `Ctrl+P` | Bật hoặc tắt ảnh. Phím `v` vẫn dùng được khi không soạn tin |
@@ -89,7 +89,9 @@ Các bài dài hơn sáu dòng được rút gọn trên bảng tin. Nếu Threa
 
 ## Chơi game
 
-Nhấn `4` hoặc bấm tab **Game**, chọn game rồi nhấn `Enter`. Trong game, `m` quay về danh sách, `r` chơi ván mới, `Esc` quay về trang đang đọc.
+Nhấn `4` hoặc bấm tab **Game**, chọn game rồi nhấn `Enter`. Trong game, `m` quay về danh sách, `r` chơi ván mới, `z` che màn hình, `Esc` quay về trang đang đọc.
+
+**Chơi kín đáo.** `z` thay ngay màn hình bằng kết quả chạy test giả, dừng giờ và lưu ván. Nhấn `z` lần nữa để chơi tiếp, các phím khác không có tác dụng, trừ `Ctrl+C` để thoát. Xếp kẹo mặc định dùng kiểu **Bảng test**: kẹo là các mã như `OK`, `NG`, và `**` là kẹo nổ cả màu. Nhấn `t` để đổi sang kiểu có hình.
 
 | Game | Phím |
 | --- | --- |
@@ -97,13 +99,37 @@ Nhấn `4` hoặc bấm tab **Game**, chọn game rồi nhấn `Enter`. Trong ga
 | Dò mìn | Bấm chuột hoặc `Enter` để mở ô, chuột phải hoặc `f` để cắm cờ, `s` để đổi cỡ 9×9 / 16×16. Mở lại một số đã đủ cờ sẽ mở các ô quanh nó |
 | Sudoku | `1`–`9` để điền, `x` để xoá, `n` để bật ghi nháp, `u` để đi lại, `s` để đổi mức Dễ / Vừa / Khó. Mỗi đề chỉ có một lời giải |
 | Tetris | `←` / `→` để đi, `↑` để xoay, `↓` để xuống nhanh, `Space` để thả, `p` để dừng. Tự dừng khi rời game hoặc chuyển cửa sổ. Cứ 10 hàng lên một cấp và rơi nhanh hơn |
-| Xếp kẹo | Bấm một kẹo rồi bấm kẹo bên cạnh để đổi chỗ, hoặc `Enter` rồi phím mũi tên. `g` để xin gợi ý. Mỗi ván 30 lượt, đổi hụt không mất lượt, nổ dây chuyền được nhân điểm |
+| Xếp kẹo | Bấm một kẹo rồi bấm kẹo bên cạnh để đổi chỗ, hoặc `Enter` rồi phím mũi tên. `s` để chọn màn, `g` để xin gợi ý, `t` để đổi kiểu hình. Đổi hụt không mất lượt, nổ dây chuyền được nhân điểm |
+| Đẩy thùng (Sokoban) | Phím mũi tên để đi và đẩy thùng `o` vào đích `.`, vào đúng thì thành `*`. Chỉ đẩy được một thùng và không kéo lại. Bấm một ô trống để tự đi tới đó. `u` để đi lại từng bước, `s` để chọn trong 30 màn |
+| Xếp màu vào ống | Bấm ống muốn rót rồi bấm ống nhận, hoặc `←` / `→` và `Enter`. Chỉ rót được vào ống trống hoặc lên cùng màu. `u` để đi lại, `g` để xin gợi ý, `t` để đổi mã chữ / khối màu, `s` để chọn trong 60 màn |
+| Rắn săn mồi | Phím mũi tên để rẽ, `p` để dừng. Bắt đầu chậm, mỗi lần ăn mồi nhanh thêm một chút. Đụng tường hoặc đụng thân là thua. Tự dừng khi rời game hoặc chuyển cửa sổ |
+
+Xếp kẹo có 30 màn. Mỗi màn giới hạn số lượt và có một hoặc hai mục tiêu:
+
+- **Đạt điểm:** đủ số điểm yêu cầu.
+- **Gom kẹo:** nổ đủ số kẹo của từng loại.
+- **Phá thạch:** nổ kẹo nằm trên ô có nền màu. Nền xanh còn một lớp, nền tím còn hai lớp.
+
+Đủ mục tiêu là qua màn, mỗi lượt dư thành một kẹo sọc và thêm 50 điểm. Điểm quyết định số sao, từ 1 đến 3. Qua màn thì nhấn `Enter` để sang màn sau, hết lượt thì `Enter` để chơi lại. Nhấn `s` để mở bản đồ, chơi lại màn cũ lấy thêm sao. Màn mới mở dần khi bạn qua màn trước. Đẩy thùng và Xếp màu vào ống dùng cùng kiểu bản đồ, nhưng lưu số bước ít nhất thay cho sao.
+
+Kẹo đặc biệt trong Xếp kẹo:
+
+| Cách ghép | Kẹo nhận được | Khi nổ |
+| --- | --- | --- |
+| 4 kẹo hàng ngang | `←🍎→` | Nổ cả hàng ngang |
+| 4 kẹo hàng dọc | `↑🍎↓` | Nổ cả cột dọc |
+| Chữ L hoặc T | `(🍎)` | Nổ các ô xung quanh |
+| 5 kẹo thẳng hàng | 🌈 | Đổi với kẹo nào thì nổ hết màu đó |
+
+Đổi chỗ hai kẹo đặc biệt cạnh nhau thì nổ cả hai, không cần ra hàng 3. Đổi 🌈 với kẹo đặc biệt thì mọi kẹo cùng màu đều nổ kiểu đó, đổi hai 🌈 thì nổ cả bàn. Cửa sổ nhỏ hiện dấu gọn ở bên phải kẹo: `🍎↔`, `🍎↕`, `🍎)`.
 
 Trong Sudoku, phím số dùng để điền. Muốn đổi ứng dụng thì bấm tab, hoặc nhấn `Esc` rồi nhấn số. Trừ 2048, các game hỏi lại một lần trước khi bỏ ván đang chơi. Dò mìn và Sudoku chỉ tính giờ khi game đang mở.
 
 Ván đang chơi và kỷ lục tự lưu trong `~/Library/Application Support/threads-ghostty/`. Mở game khi đang trong hội thoại Messenger sẽ rời hội thoại và giữ nháp. Thông báo tin mới vẫn hiện khi đang chơi.
 
-Bàn chơi tự co theo cửa sổ. Dò mìn 16×16 cần cửa sổ rộng ít nhất 40 cột. Tetris dùng khối thu nhỏ khi cửa sổ thấp hơn 28 dòng. Chế độ `--separate` không có game.
+Đẩy thùng và Rắn săn mồi mặc định chỉ dùng chữ. Nhấn `t` để đổi sang hình vẽ, game nhớ lựa chọn này. Hình vẽ dùng được cả trong tmux. Khi cửa sổ không đủ chỗ thì vẫn hiện chữ.
+
+Bàn chơi tự co theo cửa sổ. Rắn săn mồi cũng thu nhỏ như Tetris khi thiếu chỗ. Dò mìn 16×16 cần cửa sổ rộng ít nhất 40 cột. Tetris dùng khối thu nhỏ khi cửa sổ thấp hơn 28 dòng. Chế độ `--separate` không có game.
 
 ## Nhắn tin Messenger
 

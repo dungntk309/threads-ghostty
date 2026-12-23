@@ -1,8 +1,14 @@
 const fs=require('node:fs'),path=require('node:path')
 const {pack,paint,clock}=require('./board')
-const list=[require('./game'),require('./mines'),require('./sudoku'),require('./tetris'),require('./candy')]
+const list=[require('./game'),require('./mines'),require('./sudoku'),require('./tetris'),require('./candy'),require('./sokoban'),require('./tubes'),require('./snake')]
 const FOLDER=process.env.THREADS_GAME_DIR||path.join(require('node:os').homedir(),'Library/Application Support/threads-ghostty')
 
+const COVER=[
+ '$ npm test','','> test','> node --test','',
+ ...['api/auth.test.js','api/session.test.js','api/orders.test.js','api/refund.test.js','api/webhook.test.js','db/migrate.test.js','db/snapshot.test.js','ui/filter.test.js','ui/table.test.js','ui/export.test.js']
+   .map((name,i)=>'✔ '+name+' ('+(18+i*37%91)+'.'+(204+i*83)+'ms)'),
+ '','ℹ tests 10','ℹ pass 10','ℹ fail 0','ℹ skipped 0','','Watching for file changes…'
+]
 function readJSON(file){try{return JSON.parse(fs.readFileSync(file,'utf8'))}catch{return null}}
 function writeJSON(file,value){
  fs.mkdirSync(path.dirname(file),{recursive:true,mode:0o700})
@@ -12,9 +18,10 @@ function writeJSON(file,value){
 }
 // Holds the game list and the open game. key and click return what the reader
 // has to do: 'quit', 'close', { app }, or nothing when only the screen changed.
-function arcade(folder=FOLDER,now=()=>performance.now()){
+// pictures tells whether the window can show a board as a picture.
+function arcade(folder=FOLDER,now=()=>performance.now(),pictures=()=>false){
  const stores=new Map()
- let game=null,pick=Math.max(0,list.findIndex(g=>g.id===readJSON(path.join(folder,'last.json')))),since=now(),armed=false,error='',fits=true,due=null,pace=0
+ let game=null,pick=Math.max(0,list.findIndex(g=>g.id===readJSON(path.join(folder,'last.json')))),since=now(),armed=false,error='',fits=true,due=null,pace=0,covered=false
  const file=g=>path.join(folder,g.id+'.json')
  function store(g){
    if(stores.has(g.id))return stores.get(g.id)
@@ -35,7 +42,7 @@ function arcade(folder=FOLDER,now=()=>performance.now()){
    const {boards}=store(game),v=variant()
    return boards[v.id]||=game.start(v)
  }
- // Tetris falls and candies drop by themselves. Keep the time of the next step,
+ // Tetris falls, the snake moves and candies drop by themselves. Keep the time of the next step,
  // so that drawing or moving in between does not delay it.
  function schedule(again){
    const next=game?.delay?.(board())||0
@@ -44,7 +51,7 @@ function arcade(folder=FOLDER,now=()=>performance.now()){
    pace=next
  }
  const unfinished=()=>!!game.started?.(board())&&!game.done(board())
- const running=()=>!!game?.timed&&game.started(board())&&!game.done(board())
+ const running=()=>!covered&&!!game?.timed&&game.started(board())&&!game.done(board())
  function tick(){
    const time=now()
    if(running())board().time+=time-since
@@ -77,7 +84,14 @@ function arcade(folder=FOLDER,now=()=>performance.now()){
    armed=false
  }
  function menu(){leave();game=null}
+ // Hide any game at once behind plain test output. Only z brings it back.
+ function cover(){leave();covered=true}
  function key(k){
+   if(covered){
+     if(k==='z'){covered=false;since=now();schedule()}
+     return
+   }
+   if(k==='z')return cover()
    if(k==='q')return 'quit'
    if(k==='\x1b'||k==='b')return 'close'
    if(!game?.digits&&/^[123]$/.test(k))return {app:Number(k)}
@@ -105,6 +119,7 @@ function arcade(folder=FOLDER,now=()=>performance.now()){
    if(fits)change(game.key(board(),k,variant()))
  }
  function click(hit,right){
+   if(covered)return
    if(hit.open!=null)return open(hit.open)
    if(hit.key)return key(hit.key)
    if(hit.cell==null||!game.click||!fits)return
@@ -113,12 +128,13 @@ function arcade(folder=FOLDER,now=()=>performance.now()){
  }
  function draw(w,h){
    const rows=[],hits=[]
+   if(covered)return {cover:true,rows:COVER.slice(-h).map(line=>line.slice(0,w)),hits,status:'',help:'',title:''}
    if(!game){
      rows.push(paint('2','Chọn game để chơi'.slice(0,w)),'')
-     const gap=h>=list.length*3+2
+     const gap=h>=list.length*3+2,short=h<list.length*2+2
      list.forEach((g,i)=>{
-       hits.push({x1:1,x2:w,y1:rows.length+1,y2:rows.length+2,open:i})
-       rows.push(paint(i===pick?'1;36':'1',((i===pick?'▶ ':'  ')+g.title).slice(0,w)),paint('2',('  '+g.about).slice(0,w)),...(gap?['']:[]))
+       hits.push({x1:1,x2:w,y1:rows.length+1,y2:rows.length+(short?1:2),open:i})
+       rows.push(paint(i===pick?'1;36':'1',((i===pick?'▶ ':'  ')+g.title).slice(0,w)),...(short?[]:[paint('2',('  '+g.about).slice(0,w))]),...(gap?['']:[]))
      })
      return {title:'Game',rows,hits,status:'',help:'↑↓ Chọn   Enter Chơi   Esc Đọc tiếp   q Thoát'}
    }
@@ -126,18 +142,20 @@ function arcade(folder=FOLDER,now=()=>performance.now()){
    const v=variant(),b=board(),best=store(game).best[v.id]
    const info=[v.name,game.info(b,v,w),game.timed&&clock(b.time),game.timed&&best&&'Nhanh nhất '+clock(best)].filter(Boolean).flatMap(s=>s.split('   ·   '))
    const wide=info.join('   ·   '),head=wide.length<=w?[wide]:pack(info,w,' · ').slice(0,2)
-   const view=game.view(b,w,h-2,v)
+   const view=game.view(b,w,h-2,v,pictures())
    fits=view.width<=w&&view.height<=h-2
    rows.push(paint('1',head[0]),paint('1',head[1]||''))
+   let image=null
    if(fits){
      const left=Math.floor((w-view.width)/2)
+     if(view.image)image={svg:view.image,x:left+1,y:rows.length+1,cols:view.width,rows:view.height}
      view.rows.forEach((row,y)=>{
        if(game.click&&view.ys[y]!=null)view.xs.forEach((c,x)=>c!=null&&hits.push({x1:left+x+1,x2:left+x+1,y1:rows.length+1,y2:rows.length+1,cell:view.ys[y]*view.cols+c}))
        rows.push(' '.repeat(left)+row)
      })
    }else rows.push(...pack(('Cửa sổ quá nhỏ cho bàn này. Phóng to'+(game.variants.length>1?' hoặc nhấn s để đổi bàn.':'.')).split(' '),w,' '))
-   return {title:game.title,back:true,rows,hits,help:game.help+'   m Game khác   Esc Đọc tiếp',
-     status:error||(armed?'Nhấn r lần nữa để bỏ ván đang chơi.':game.status(b))}
+   return {title:game.title,back:true,rows,hits,image,help:game.help+'   z Che   m Game khác   Esc Đọc tiếp',
+     status:error||(armed?'Nhấn r lần nữa để bỏ ván đang chơi.':game.status(b)||(game.drawn&&b.style&&b.map==null&&!image?'Chưa hiện được hình vẽ'+(pictures()?' vì cửa sổ nhỏ quá.':'.'):''))}
  }
  return {key,click,draw,leave,running,
    resume(){since=now();schedule()},
