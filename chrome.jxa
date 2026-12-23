@@ -1,0 +1,49 @@
+function run(args) {
+  const [op,win,id,value]=args
+  const chrome=Application('Google Chrome')
+  if(!chrome.running())throw Error('Hãy mở Chrome trước.')
+  ObjC.import('AppKit')
+  const foreground=()=>ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier)==='com.google.Chrome'
+  const social=op==='fb'||op==='findFB'||op==='selectFB'
+  const home=social?'https://www.facebook.com/':'https://www.threads.com/'
+  const canonical=url=>url.split(/[?#]/)[0]
+  const select=op==='select'||op==='selectFB'
+  if(select||op==='find'||op==='findFB'){
+    const candidates=[]
+    for(const w of chrome.windows()){
+      if(w.mode()!=='normal'||(win&&String(w.id())!==win))continue
+      const active=w.activeTabIndex()-1
+      const urls=w.tabs.url().map(canonical)
+      for(let i=0;i<urls.length;i++){
+        if(urls[i]!==home||(id&&String(w.tabs[i].id())!==id))continue
+        if(foreground()&&w.index()===1&&(select||i===active))continue
+        const shared=urls.includes('https://www.facebook.com/')&&urls.includes('https://www.threads.com/')
+        candidates.push({w,i,score:(i===active?4:0)+(shared?2:0)+(w.minimized()?0:1)})
+      }
+    }
+    if(!candidates.length)return 'null'
+    const {w,i}=candidates.sort((a,b)=>b.score-a.score||b.i-a.i)[0]
+    const tab=w.tabs[i]
+    if(canonical(tab.url())!==home)return 'null'
+    if(select&&w.activeTabIndex()!==i+1)w.activeTabIndex=i+1
+    return JSON.stringify([String(w.id()),String(tab.id())])
+  }
+  const w=chrome.windows.byId(Number(win))
+  const t=w.tabs.byId(Number(id))
+  if(foreground()&&w.index()===1&&String(w.activeTab().id())===id)throw Error('Quay lại Ghostty rồi cuộn tiếp.')
+  const url=canonical(t.url())
+  if(op==='fb'){
+    if(!url.startsWith(home))throw Error('Tab Facebook đã đổi trang.')
+    return t.execute({javascript:value})
+  }
+  if(url!==home&&!/^https:\/\/www\.threads\.com\/@[\w.]+\/post\/[\w-]+\/?$/.test(url))throw Error('Tab Threads đã đổi trang.')
+  if(op==='read')return t.execute({javascript:value})
+  if(t.execute({javascript:'!!document.querySelector(\'[role="dialog"],[contenteditable="true"]:focus\')'}))throw Error('Tab Threads đang có hộp thoại hoặc nội dung đang soạn.')
+  if(op==='navigate' && url===home && /^https:\/\/www\.threads\.com\/@[\w.]+\/post\/[\w-]+\/?$/.test(value)){
+    t.execute({javascript:"location.assign("+JSON.stringify(value)+")"})
+    return
+  }
+  if(op==='back' && url===value){t.execute({javascript:"history.back()"});return}
+  if(op==='reload' && url===value){t.execute({javascript:"location.reload()"});return}
+  throw Error('Tab Threads đã đổi trang.')
+}

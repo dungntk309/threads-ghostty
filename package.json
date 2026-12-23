@@ -1,0 +1,27 @@
+{
+  "name": "threads-ghostty",
+  "version": "1.0.0",
+  "description": "Text-only Threads and Facebook feeds and Messenger previews in Ghostty on macOS",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test paging.test.js",
+    "test:live": "node check.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "playwright": "^1.66.1",
+    "wrap-ansi": "^11.0.0"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "bin": {
+    "threads": "index.js",
+    "facebook": "index.js",
+    "messenger": "index.js"
+  }
+}

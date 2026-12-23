@@ -1,0 +1,14 @@
+node_modules/
+.playwright-cli/
+.DS_Store
+.env
+.env.*
+*.log
+*.har
+*.trace
+playwright-report/
+test-results/
+.auth/
+coverage/
+*.pem
+*.key
