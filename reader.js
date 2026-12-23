@@ -14,7 +14,9 @@ async function launch(login=false, temp=false) {
 }
 async function read(page) {
  if(page.social)return page.read()
- return page.evaluate(()=>{
+ return page.evaluate(readDocument)
+}
+function readDocument(){
   const result=[]
   for(const el of document.querySelectorAll('[data-pressable-container],article')) {
     const link = el.querySelector('time')?.closest('a') || el.querySelector('a[href*="/post/"]')
@@ -35,10 +37,8 @@ async function read(page) {
     result.push({name,...stats,url:'https://www.threads.com'+link.pathname,time:el.querySelector('time')?.innerText||'',body})
   }
   return result
- })
 }
-module.exports={launch,read,home}
-module.exports.advance = page=>page.social?page.advance():page.evaluate(()=>{
+function advanceDocument(){
  const post=document.querySelector('[data-pressable-container],article')
  if(!post)return {bottom:true,hidden:document.hidden}
  let box=post.parentElement
@@ -46,4 +46,6 @@ module.exports.advance = page=>page.social?page.advance():page.evaluate(()=>{
  box ||= document.scrollingElement
  box.scrollBy(0,Math.max(500,box.clientHeight*0.92))
  return {bottom:box.scrollHeight-box.clientHeight-box.scrollTop<=2,hidden:document.hidden}
-})
+}
+function advance(page){return page.social?page.advance():page.evaluate(advanceDocument)}
+module.exports={launch,read,home,advance,readDocument,advanceDocument}

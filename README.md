@@ -44,6 +44,18 @@ Chỉ chữ được hiển thị trong Ghostty. Chrome vẫn có thể tải me
 
 Chế độ riêng `threads --separate` dùng Chrome không giao diện với hồ sơ riêng, không cần Apple Events. Dùng `threads login --separate` để đăng nhập riêng.
 
+## Đọc khi Chrome bị che kín trên macOS
+
+Nếu chỉ thấy vài bài hoặc tải thêm quá chậm khi dùng Ghostty toàn màn hình, thử khởi động Chrome bằng lệnh bên dưới.
+
+1. Lưu công việc trong Chrome và thoát hẳn bằng `⌘Q` khi thuận tiện.
+2. Chạy `threads chrome` trong Ghostty. Lệnh mở Chrome với hồ sơ `Default` và yêu cầu khôi phục phiên trước. Nếu dùng hồ sơ khác, chọn đúng hồ sơ trong Chrome và mở trang chủ muốn đọc.
+3. Quay lại Ghostty và chạy `threads`, `facebook` hoặc `messenger`. Nếu trình đọc đã chạy từ trước khi Chrome khởi động lại, nhấn `q` và chạy lại lệnh.
+
+Lệnh không tự thoát Chrome. Nếu Chrome đã mở, lệnh chỉ kiểm tra tùy chọn khởi động. Tùy chọn `--disable-backgrounding-occluded-windows` áp dụng cho phiên Chrome đó, có thể làm tăng tải CPU và hao pin. Để trở về mặc định, thoát Chrome rồi mở lại theo cách thông thường.
+
+Theo [mã nguồn Chromium](https://chromium.googlesource.com/chromium/src/+/main/content/browser/web_contents/web_contents_impl.cc), đây là tùy chọn thử nghiệm dành cho cửa sổ bị che. Nó không giữ mọi tab ở trạng thái hoạt động. Hãy giữ tab ứng dụng được chọn trong cửa sổ Chrome và tránh thu nhỏ cửa sổ vào Dock. Lệnh chuyển ứng dụng trong Ghostty tự chọn tab tương ứng.
+
 ## Khi cuộn đến cuối mà chưa có bài mới
 
 Ghostty có thể hiển thị các bài đã tải trước ngay cả khi Chrome bị che kín. Nếu Chrome báo tab đang ẩn, trang web có thể tạm ngừng tải thêm dù vị trí cuộn vẫn thay đổi.

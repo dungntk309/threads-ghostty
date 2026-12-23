@@ -153,3 +153,29 @@ test('recovery aborts before navigation or during readiness polling',async()=>{
  assert.equal(await run(),'cancelled')
  assert.equal(calls,1)
 })
+test('combined read and scroll streams a batch without a separate read for each step',async()=>{
+ const {feed,post}=fixture()
+ const changes=[]
+ let calls=0
+ const page={step:async()=>({posts:[post('a'),post(String(++calls))],state:{bottom:false,hidden:false}}),waitForTimeout:async()=>{}}
+ await more(page,feed,()=>true,()=>{},{target:5,progress:n=>changes.push(n)})
+ assert.deepEqual(changes,[1,2,3,4,5])
+ assert.equal(calls,5)
+ assert.equal(feed.items.size,6)
+})
+test('switching feeds discards an in-flight batch',async()=>{
+ const {feed,post}=fixture()
+ let active=true
+ const page={step:async()=>{active=false;return {posts:[post('late')],state:{hidden:false}}}}
+ await more(page,feed,()=>active,()=>{},{target:5})
+ assert.deepEqual([...feed.items.keys()],['a'])
+})
+test('Chrome launcher distinguishes main Chrome from temporary profiles',()=>{
+ const {status}=require('./chrome-start')
+ const chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+ const flag=' --disable-backgrounding-occluded-windows'
+ const temp=chrome+flag+' --user-data-dir=/tmp/test'
+ assert.equal(status(temp),'closed')
+ assert.equal(status(temp+'\n'+chrome),'normal')
+ assert.equal(status(chrome+flag+' --restore-last-session'),'enabled')
+})

@@ -1,37 +1,56 @@
 function run(args) {
   const [op,win,id,value]=args
-  const chrome=Application('Google Chrome')
-  if(!chrome.running())throw Error('Hãy mở Chrome trước.')
   ObjC.import('AppKit')
-  const foreground=()=>ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier)==='com.google.Chrome'
+  ObjC.import('ScriptingBridge')
+  // Application('Google Chrome') may resolve to an unrelated test browser.
+  const apps=$.NSRunningApplication.runningApplicationsWithBundleIdentifier('com.google.Chrome')
+  if(!apps.count)throw Error('Hãy mở Chrome trước.')
+  const front=$.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier
+  const get=(obj,k)=>ObjC.unwrap(obj.valueForKey(k))
+  const windows=[]
+  for(let j=0;j<apps.count;j++){
+    const pid=apps.objectAtIndex(j).processIdentifier
+    const app=$.SBApplication.applicationWithProcessIdentifier(pid)
+    const ws=app.valueForKey('windows')
+    const ids=ObjC.deepUnwrap(ws.valueForKey('id')).map(String)
+    for(let n=0;n<ids.length;n++){
+      const wid=ids[n]
+      if(win&&wid!==win)continue
+      const raw=ws.objectWithID(Number(wid))
+      if(get(raw,'mode')!=='normal')continue
+      windows.push({raw,wid,front:pid===front&&n===0,tabs:raw.valueForKey('tabs')})
+    }
+  }
   const social=op==='fb'||op==='findFB'||op==='selectFB'
   const home=social?'https://www.facebook.com/':'https://www.threads.com/'
-  const canonical=url=>url.split(/[?#]/)[0]
+  const canonical=url=>String(url).split(/[?#]/)[0]
   const select=op==='select'||op==='selectFB'
   if(select||op==='find'||op==='findFB'){
     const candidates=[]
-    for(const w of chrome.windows()){
-      if(w.mode()!=='normal'||(win&&String(w.id())!==win))continue
-      const active=w.activeTabIndex()-1
-      const urls=w.tabs.url().map(canonical)
+    for(const w of windows){
+      const active=get(w.raw,'activeTabIndex')-1
+      const urls=ObjC.deepUnwrap(w.tabs.valueForKey('URL')).map(canonical)
       for(let i=0;i<urls.length;i++){
-        if(urls[i]!==home||(id&&String(w.tabs[i].id())!==id))continue
-        if(foreground()&&w.index()===1&&(select||i===active))continue
+        if(urls[i]!==home||(id&&String(get(w.tabs.objectAtIndex(i),'id'))!==id))continue
+        if(w.front&&(select||i===active))continue
         const shared=urls.includes('https://www.facebook.com/')&&urls.includes('https://www.threads.com/')
-        candidates.push({w,i,score:(i===active?4:0)+(shared?2:0)+(w.minimized()?0:1)})
+        candidates.push({w,i,score:(i===active?4:0)+(shared?2:0)+(get(w.raw,'minimized')?0:1)})
       }
     }
     if(!candidates.length)return 'null'
     const {w,i}=candidates.sort((a,b)=>b.score-a.score||b.i-a.i)[0]
-    const tab=w.tabs[i]
-    if(canonical(tab.url())!==home)return 'null'
-    if(select&&w.activeTabIndex()!==i+1)w.activeTabIndex=i+1
-    return JSON.stringify([String(w.id()),String(tab.id())])
+    const tab=w.tabs.objectAtIndex(i)
+    if(canonical(get(tab,'URL'))!==home)return 'null'
+    const tabId=String(get(tab,'id'))
+    if(select&&get(w.raw,'activeTabIndex')!==i+1)w.raw.setValueForKey($(i+1),'activeTabIndex')
+    return JSON.stringify([w.wid,tabId])
   }
-  const w=chrome.windows.byId(Number(win))
-  const t=w.tabs.byId(Number(id))
-  if(foreground()&&w.index()===1&&String(w.activeTab().id())===id)throw Error('Quay lại Ghostty rồi cuộn tiếp.')
-  const url=canonical(t.url())
+  const w=windows.find(w=>ObjC.deepUnwrap(w.tabs.valueForKey('id')).map(String).includes(id))
+  if(!w)throw Error('Tab đã đóng hoặc Chrome vừa khởi động lại. Chọn lại ứng dụng bằng phím 1, 2 hoặc 3.')
+  const raw=w.tabs.objectWithID(Number(id))
+  const t={execute:({javascript})=>ObjC.unwrap(raw.performSelectorWithObject('executeJavascript:',$(javascript)))}
+  if(w.front&&String(get(w.tabs.objectAtIndex(get(w.raw,'activeTabIndex')-1),'id'))===id)throw Error('Quay lại Ghostty rồi cuộn tiếp.')
+  const url=canonical(get(raw,'URL'))
   if(op==='fb'){
     if(!url.startsWith(home))throw Error('Tab Facebook đã đổi trang.')
     return t.execute({javascript:value})

@@ -20,8 +20,8 @@ async function more(page,feed,valid,notify,{target=1,progress=()=>{},allowRefres
  feed.recovery=null
  const before=feed.items.size
  const added=()=>feed.items.size-before
- async function append(){
-   const posts=await read(page)
+ async function append(sample){
+   const posts=sample??await read(page)
    if(!valid()||!posts)return false
    const size=feed.items.size
    insert(feed,posts)
@@ -31,23 +31,30 @@ async function more(page,feed,valid,notify,{target=1,progress=()=>{},allowRefres
    return true
  }
  if(!valid())return
- await append()
+ const combined=page.step&&feed.url===home&&target>1
+ if(!combined)await append()
  let stalled=0,quiet=0
  for(let n=0;n<(target>1?32:14)&&valid()&&added()<target;n++){
-   const state=await advance(page)
+   const sample=combined?await page.step():null
+   if(!valid())return
+   if(combined&&!sample)break
+   const state=combined?sample.state:await advance(page)
    if(valid())feed.hidden=!!state?.hidden
    if(!valid())return
-   await page.waitForTimeout(state?.bottom?550:180)
+   if(!combined)await page.waitForTimeout(state?.bottom?550:180)
    if(!valid())return
-   const changed=await append()
+   const changed=await append(sample?.posts)
+   if(!valid()||added()>=target)return
+   if(combined)await page.waitForTimeout(state?.bottom?500:60)
    quiet=state?.hidden&&!changed?quiet+1:0
    if(quiet>=4)break
    stalled=state?.bottom&&!changed?stalled+1:0
    if(stalled>=(state?.hidden?2:5)){
-     if(!state.hidden)return
+     if(!state.hidden){if(combined&&valid())await append();return}
      break
    }
  }
+ if(combined&&valid()&&await append())return
  // A hidden tab can stop rendering before the scroll position reaches the bottom.
  if(!valid()||added()||!feed.hidden||feed.url!==home||!page.recover||!allowRefresh())return
  if(Date.now()<(feed.retryAt||0)){

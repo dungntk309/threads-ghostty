@@ -362,6 +362,7 @@ function key(k){
  }
 }
 async function main(){
+ if(arg==='chrome'&&!separate)return require('./chrome-start').start()
  if(social&&(arg||!input.isTTY||!out.isTTY))return console.log(brand+' · Mở www.facebook.com trong Chrome rồi chạy '+command+' trong Ghostty.')
  if(arg==='login'){
    if(!separate)return console.log('Đăng nhập trên www.threads.com rồi quay lại Ghostty.')
@@ -370,7 +371,7 @@ async function main(){
    await ctx.pages()[0].goto(home+'login',{waitUntil:'domcontentloaded'})
    return
  }
- if(arg||!input.isTTY||!out.isTTY)return console.log('threads  •  Đọc trong Ghostty\nthreads login  •  Hướng dẫn đăng nhập\nthreads --separate  •  Dùng hồ sơ riêng')
+ if(arg||!input.isTTY||!out.isTTY)return console.log('threads  •  Đọc trong Ghostty\nthreads chrome  •  Khởi động Chrome để đọc khi cửa sổ bị che\nthreads login  •  Hướng dẫn đăng nhập\nthreads --separate  •  Dùng hồ sơ riêng')
  current=feed(home)
  input.setRawMode(true);active=true
  out.write('\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h')

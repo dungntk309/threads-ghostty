@@ -6,6 +6,9 @@ const wait=require('node:timers/promises').setTimeout
 // Runs only on the Facebook homepage. The inbox path never clicks a row or link.
 function browser(mode,op,key){
  if(location.origin!=='https://www.facebook.com'||(location.pathname!=='/'&&(mode==='messenger'||!['close','comments','advance'].includes(op))))return null
+ if(mode==='facebook'&&op==='step'){
+   return {posts:browser(mode,'read',null),state:browser(mode,'advance',null)}
+ }
  const all=(el,s)=>Array.from(el.querySelectorAll(s))
  const visible=el=>el.getClientRects().length&&el.offsetWidth
  const text=el=>el?.innerText?.trim()||''
@@ -132,6 +135,13 @@ async function connectSocial(mode,target){
     const items=await run(url===home?'read':'comments')||[]
     for(const item of items)if(Number.isFinite(item.top))positions.set(item.url,item.top)
     return items
+  },
+  async step(){
+    await nav
+    if(done||mode!=='facebook'||url!==home)return null
+    const sample=await run('step')
+    for(const item of sample?.posts||[])if(Number.isFinite(item.top))positions.set(item.url,item.top)
+    return sample
   },
   async advance(){await nav;return done?null:run('advance',url===home?null:url)},
   recover(valid){

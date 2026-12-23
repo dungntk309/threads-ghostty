@@ -1,6 +1,6 @@
 const exec=require('node:util').promisify(require('node:child_process').execFile)
 const script=require('node:path').join(__dirname,'chrome.jxa')
-const {home}=require('./reader')
+const {home,readDocument,advanceDocument}=require('./reader')
 const {refreshHidden}=require('./recovery')
 async function call(...args){
  try{
@@ -49,6 +49,10 @@ async function connect(target=undefined){
    },
    url:()=>url,
    waitForTimeout:require('node:timers/promises').setTimeout,
+   async step(){
+     // Read the current viewport before scrolling, in a single Apple Event.
+     return page.evaluate(`()=>({posts:(${readDocument})(),state:(${advanceDocument})()})`)
+   },
    async evaluate(fn){
      await nav
      if(done)return null
