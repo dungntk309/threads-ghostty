@@ -5,7 +5,7 @@ const {spawnSync}=require('node:child_process')
 async function child(mode){
  const {EventEmitter}=require('node:events')
  const path=require('node:path')
- let reloads=0
+ let reloads=0,connections=0
  const src='https://a.fbcdn.net/img',opened=[],fetched=[]
  delete process.env.TMUX
  const png=await require('sharp')({create:{width:60,height:32,channels:3,background:'red'}}).png().toBuffer()
@@ -14,7 +14,7 @@ async function child(mode){
  const posts=[1,2].map(n=>({name:'An',time:'1h',body:'Bài '+n,url:'https://www.threads.com/@a/post/'+n,...(n===1&&{image:src+1,images:[[src+1,src+'1?s 100w, '+src+'1?l 900w'],[src+2,''],[src+3,'']]})}))
  const page={social:true,resume(){},goto(){},read:()=>posts,url:()=>'',back(){},visible:()=>true,advance:()=>({bottom:true}),waitForTimeout:()=>new Promise(r=>setTimeout(r,5)),isGuest:()=>false,reload:async()=>{reloads++;return reloads===1?'blocked':'loaded'}}
  const ctx={newPage:()=>page,close:async()=>{}}
- stub('../src/chrome/existing',{connect:()=>ctx,choose:()=>['1','1'],call:async()=>'null',useBridge(){},closeBridge(){}})
+ stub('../src/chrome/existing',{connect:()=>ctx,choose:()=>{connections++;return ['1','1']},call:async()=>'null',useBridge(){},closeBridge(){}})
  stub('../src/feed/social',{connectSocial:()=>ctx})
  stub('../src/ui/preview',{show:async list=>opened.push(list.map(p=>p.type).join()),clear(){},sweep(){}})
  const input=Object.assign(new EventEmitter,{isTTY:true,setRawMode(){},pause(){},setEncoding(){}})
@@ -32,6 +32,18 @@ async function child(mode){
  const find=text=>{const y=rows.findIndex(r=>r?.includes(text));return [rows[y]?.indexOf(text)+1,y+1]}
  const click=(x,y)=>input.emit('data',`\x1b[<0;${x};${y}M\x1b[<0;${x};${y}m`)
  await wait()
+ if(mode==='youtube'||mode==='game'){
+   const game=mode==='game'
+   assert.ok(find(game?'2048':'/ Tìm Trang chủ')[1]>0,rows.join('\n'))
+   input.emit('data',game?'4':'5');await wait()
+   assert.ok(find(game?'/ Tìm Trang chủ':'2048')[1]>0,rows.join('\n'))
+   assert.equal(connections,0)
+   input.emit('data','2');await wait()
+   assert.equal(connections,1)
+   assert.ok(find('Bài 1')[1]>0,rows.join('\n'))
+   input.emit('data','q')
+   return
+ }
  const [x,y]=find('[Ảnh 1/3 · Ctrl+P')
  assert.ok(y>0,rows.join('\n'))
  click(x-1,y);await wait()
@@ -50,7 +62,11 @@ async function child(mode){
  input.emit('data','p');await wait()
  assert.equal(opened.length,3)
  const before=rows.slice(2).join('\n')
- click(...find('4 Game'));await wait()
+ click(...find('4 YouTube'));await wait()
+ assert.ok(find('/ Tìm Trang chủ')[1]>0,rows.join('\n'))
+ click(...find('Podcast Việt'));await wait()
+ assert.equal(fetched.at(-1).searchParams.get('search_query'),'Podcast Việt')
+ click(...find('5 Game'));await wait()
  assert.ok(find('Dò mìn')[1]>0&&find('Sudoku')[1]>0,rows.join('\n'))
  click(...find('2048'));await wait()
  assert.ok(find('Điểm 0')[1]>0&&find('Bài 1')[1]===0,rows.join('\n'))
@@ -74,7 +90,7 @@ async function child(mode){
  out.columns=90;out.emit('resize');await wait()
  click(...find('Xếp kẹo'));await wait()
  if(process.env.SHOW)console.error('QUIET\n'+rows.join('\n'))
- assert.ok(find('OK')[1]>0&&find('Xếp kẹo')[1]===1&&find('4 Game')[1]===2&&find('[ ↻ Ván mới ]')[1]===1&&find('Còn 14 lượt')[1]>0&&find('g Gợi ý')[1]>0,rows.join('\n'))
+ assert.ok(find('OK')[1]>0&&find('Xếp kẹo')[1]===1&&find('5 Game')[1]===2&&find('[ ↻ Ván mới ]')[1]===1&&find('Còn 14 lượt')[1]>0&&find('g Gợi ý')[1]>0,rows.join('\n'))
  input.emit('data','z');await wait()
  if(process.env.SHOW)console.error('COVER\n'+rows.join('\n'))
  assert.ok(rows[0].startsWith('$ npm test')&&!/Game|Facebook|kẹo|Điểm/.test(rows.join('')),rows.join('\n'))
@@ -91,6 +107,8 @@ async function child(mode){
  input.emit('data','\x1b');await wait()
  assert.equal(rows.slice(2).join('\n'),before)
  input.emit('data','4');await wait()
+ assert.ok(find('/ Tìm Trang chủ')[1]>0)
+ input.emit('data','5');await wait()
  input.emit('data','m');await wait()
  click(...find('Sudoku'));await wait()
  input.emit('data','1');await wait()
@@ -115,7 +133,7 @@ async function child(mode){
  process.exit(0)
 }
 if(process.env.FEED_CHILD)child(process.env.FEED_CHILD).catch(e=>{console.error(e);process.exit(1)})
-else for(const mode of ['facebook','threads'])test(mode+': Ctrl+P shows pictures, a click on one opens Preview, 2048 keeps the page',t=>{
+else for(const mode of ['facebook','threads','youtube','game'])test(mode+(['game','youtube'].includes(mode)?' opens directly and connects to Threads only on demand':': Ctrl+P shows pictures, a click on one opens Preview, 2048 keeps the page'),t=>{
  const {NODE_TEST_CONTEXT,...env}=process.env
  const fs=require('node:fs'),dir=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'ghostty-game-'))
  t.after(()=>fs.rmSync(dir,{recursive:true}))

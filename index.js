@@ -1,8 +1,10 @@
 #!/usr/bin/env node
+const {parseLink,linkedPage}=require('./src/feed/link')
 const {launch,read,home}=require('./src/feed/reader')
 const {firstComments,more,LOW,RESERVE,BATCH,insert,excludePrevious}=require('./src/feed/paging')
 const {keys,edit,oneLine}=require('./src/messenger/composer')
 const {readClipboard}=require('./src/messenger/clipboard')
+const stringWidth=require('string-width').default
 const wrap=require('wrap-ansi').default
 const input=process.stdin,out=process.stdout
 const {connect,choose,call,useBridge,closeBridge}=require('./src/chrome/existing')
@@ -17,7 +19,14 @@ const frame=pacer(render),display=screen()
 let images=false,badgeCount=0,notice='',noticeTimer,checking=false,watchTarget
 const modes=['facebook','threads','messenger']
 const labels=['Facebook','Threads','Messenger']
-const tabs=[...labels,'Game']
+const tabs=[...labels,'YouTube','Game']
+let onYoutube=false,youtubeTabs=[],youtubeLeft=0,youtubeWidth=0
+const {play,profileHint}=require('./src/feed/player')
+let youtubeWindow,profileWarning=''
+const readerWindow=()=>sessions.get(command)?.target[0]||''
+const videos=require('./src/feed/youtube').youtube(()=>{if(onYoutube)render()},undefined,
+ (id,onState,permission)=>play(id,onState,youtubeWindow||readerWindow(),call,permission),
+ signal=>require('./src/feed/youtube-home').home(signal,youtubeWindow||readerWindow()))
 const {arcade}=require('./src/games/arcade')
 const easel=require('./src/games/art').easel(render,!!process.env.TMUX)
 const {pack}=require('./src/games/board')
@@ -42,14 +51,17 @@ const keepDraft=f=>drafts.set(f.url,{draft:f.draft,file:f.file})
 let switching=false
 const separate=!social&&process.argv.includes('--separate')
 const arg=process.argv.slice(2).find(a=>a!=='--separate'&&a!=='--chrome')
+const direct=['youtube','game'].includes(invoked)?invoked:null
+const startPage=direct||(!social&&['youtube','game'].includes(arg)?arg:null)
 const clean=s=>s.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g,'')
 const paint=(code,s)=>'\x1b['+code+'m'+s+'\x1b[0m'
-let lastClick,ctx,closed=false,active=false,current,parent
+let linkInput,lastClick,ctx,closed=false,active=false,current,parent
 function feed(url){return {url,folded:new Set(),items:new Map(),pos:0,status:'Đang mở '+brand+'…',busy:false,starts:[],limit:0}}
 function render(){
  if(closed)return
  frame.drawn()
  if(playing)return renderGame()
+ if(onYoutube)return renderYoutube()
  const f=current
  if(inbox)return renderMessenger(f)
  const w=Math.max(8,Math.min(out.columns-6,82)),h=Math.max(1,out.rows-4)
@@ -59,12 +71,13 @@ function render(){
  const fit=s=>wrap(s,w,{hard:true}).split('\n')[0]
  const lines=[],areas=[]
  f.starts=[]
- const original=parent&&(f.items.get(f.url)||parent.items.get(f.url))
+ const detail=parent&&!f.link
+ const original=detail&&(f.items.get(f.url)||parent.items.get(f.url))
  const replies=f.preview||[...f.items.values()].filter(post=>post.url!==f.url)
  const posts=original?[{post:original},...branches(replies,f.folded)]:replies.map(post=>({post}))
  for(const {post,depth=0,children=0} of posts){
    if(!post.body)continue
-   const root=post===original,reply=parent&&!root
+   const root=post===original,reply=detail&&!root
    const indent=reply?Math.min(w-4,4+3*depth):0
    const prefix=reply?' '.repeat(indent-4):''
    const rail=reply?paint('2',prefix+'  │ '):''
@@ -76,10 +89,11 @@ function render(){
    lines.push((reply?paint('2',prefix+'  ╭ '):'')+paint(root?'1;35':'1;36',wrap(header,w-indent,{hard:true}).split('\n')[0]))
    if(post.width!==w-indent){
      post.width=w-indent
-     post.lines=wrap(clean(post.body),post.width,{hard:true}).split('\n')
+     const body=post.expandable?post.body.replace(/(?:Xem thêm|See more)\s*$/i,'').trimEnd():post.body
+     post.lines=wrap(clean(body),post.width,{hard:true}).split('\n')
    }
-   const long=!parent&&(post.lines.length>6||post.expandable)
-   const shown=long&&!post.expanded?post.lines.slice(0,6):post.lines
+   const long=(!detail&&(post.lines.length>6||post.expandable))||(root&&facebook&&post.expandable)
+   const shown=!detail&&long&&!post.expanded?post.lines.slice(0,6):post.lines
    lines.push(...shown.map(line=>rail+line))
    if(long){
      start.expand=lines.length
@@ -108,7 +122,7 @@ function render(){
      }
      start.picture={all,from,to:lines.length,x1,x2:x1+cells-1}
    }
-   if(post.video!=null){
+   if(post.video!=null&&!f.link){
      start.video=lines.length
      const time=post.video?' · '+Math.floor(post.video/60)+':'+String(post.video%60).padStart(2,'0'):''
      lines.push(rail+paint('1;35',('[▶ Video'+time+' · o để xem]').slice(0,w-indent)))
@@ -133,13 +147,16 @@ function render(){
    return paint('1;32',i===0||post.line===f.pos+i?'▶ ':'│ ')+line
  })
  while(view.length<h)view.push('')
- const title=parent?'← Quay lại   ·   '+clean(original?.name||'Bình luận'):brand+'  ·  Trang chủ'
+ const title=f.link?'← Quay lại   ·   '+(f.link.fb?'Facebook':'Threads'):parent?'← Quay lại   ·   '+clean(original?.name||'Bình luận'):brand+'  ·  Trang chủ'
  const button='[ ↻ Tải lại ]'
  const label=fit(title)
- f.reloadX=parent?null:f.left+Math.max(0,w-button.length)+1
- const heading=parent?paint('1',label):paint('1',label.slice(0,Math.max(0,w-button.length-1)).padEnd(Math.max(0,w-button.length)))+paint('1;36;7',button)
- const status=f.status||(parent?'Bình luận   ·   Esc quay lại':f.starts.length+' bài   ·   Cuộn để xem thêm')
- const keys=parent?'Click ▾ để gọn nhánh   Esc Quay lại   Ctrl+P Ảnh   p Mở ảnh   o Video':'Enter Bình luận   x Thêm   Ctrl+P Ảnh   p Mở ảnh   o Video   r Tải lại   q Thoát'
+ const showReload=!(parent||f.link)||w>=button.length+13
+ f.reloadX=!showReload?null:f.left+Math.max(0,w-button.length)+1
+ const room=Math.max(0,w-button.length)
+ const short=wrap(label,Math.max(1,room-1),{hard:true}).split('\n')[0]
+ const heading=!showReload?paint('1',label):paint('1',short+' '.repeat(Math.max(0,room-stringWidth(short))))+paint('1;36;7',button)
+ const status=f.status||(f.link?'Đang đọc liên kết   ·   Esc quay lại':parent?'Bình luận   ·   Esc quay lại':f.starts.length+' bài   ·   Cuộn để xem thêm')
+ const keys=f.link?'Esc Quay lại   r Tải lại   x Xem thêm   ↑↓ Cuộn':parent?'l Link   r Tải lại   Click ▾ để gọn nhánh   Esc Quay lại   Ctrl+P Ảnh   p Mở ảnh   o Video':'l Link   Enter Bình luận   x Thêm   Ctrl+P Ảnh   p Mở ảnh   o Video   r Tải lại   q Thoát'
  const toggle=w>=14?(images?'[ Ảnh bật ]':'[ Ảnh tắt ]'):''
  let {nav,col,hits}=tabBar(f.left,w-toggle.length,modes.indexOf(command))
  f.tabs=hits
@@ -147,7 +164,9 @@ function render(){
    f.tabs.push({start:f.left+w-toggle.length+1,end:f.left+w,key:'\x10'})
    nav+=' '.repeat(w-toggle.length-col)+paint(images?'1;32':'1;36',toggle)
  }
- const rows=[heading,nav,...view,paint('33',fit(notice||status)),paint('2',fit(keys))]
+ const prompt=linkInput&&('Link › '+clean(linkInput.draft).slice(-Math.max(1,w-9))+'▏')
+ const hint=linkInput&&(linkInput.error||'Dán link Facebook hoặc Threads   Enter Mở   Esc Hủy   Ctrl+U Xóa')
+ const rows=[heading,nav,...view,paint('33',fit(prompt||notice||status)),paint('2',fit(hint||keys))]
  const visible=areas.filter(a=>pictures.inline?a.line<f.pos+h&&a.line+a.rows>f.pos:a.line>=f.pos&&a.line+a.rows<=f.pos+h).map(a=>({...a,y:3+a.line-f.pos}))
  const seq=display.frame(rows.map(s=>pad+s),pictures.draw(visible))
  if(seq)out.write(seq)
@@ -157,7 +176,7 @@ function tabBar(left,w,active){
  const hits=[]
  if(!separate)for(let i=0;i<tabs.length;i++){
    const total=Math.max(badgeCount,markedUnread.size)
-   const title=(i+1)+' '+(w>=48?tabs[i]:['FB','TH','MS','GM'][i])+(i===2&&total?' ('+total+')':'')
+   const title=(i+1)+' '+(w>=60?tabs[i]:['FB','TH','MS','YT','GM'][i])+(i===2&&total?' ('+total+')':'')
    if(col+title.length+2>w)break
    hits.push({start:left+1+col,end:left+col+title.length,key:String(i+1)})
    nav+=paint(i===active?'1;36':'2',title)+'  '
@@ -165,11 +184,63 @@ function tabBar(left,w,active){
  }
  return {nav,col,hits}
 }
+function openYoutube(){
+ if(inbox&&parent&&!switching)key('b')
+ onYoutube=true
+ // The bridge serializes this check with a click made while Chrome starts.
+ youtubeWindow=readerWindow()
+ profileWarning=''
+ call('ytEnsure',youtubeWindow).then(result=>{
+   if(!onYoutube||closed)return
+   if(result==='profileMissing')profileWarning=profileHint
+   else if(/^\d+$/.test(result))youtubeWindow=result
+   render()
+ }).catch(()=>{})
+ videos.open()
+ lastClick=null
+ render()
+}
+function renderYoutube(){
+ const w=youtubeWidth=Math.max(8,Math.min(out.columns-6,82))
+ const left=youtubeLeft=Math.max(0,Math.floor((out.columns-w-2)/2))
+ const {nav,hits}=tabBar(left,w,3)
+ youtubeTabs=hits
+ const page=videos.draw(w,Math.max(1,out.rows-4),paint)
+ if(startPage&&!ctx)page.help=page.help.replace('Esc Về','Esc Thoát')
+ const rows=[paint('1;31','▶ ')+paint('1','YouTube'),nav,...page.rows,paint('33',profileWarning&&!videos.editing?profileWarning.slice(0,w):page.status),paint('2',page.help)]
+ const seq=display.frame(rows.slice(0,out.rows).map(row=>' '.repeat(left)+row),pictures.draw([]))
+ if(seq)out.write(seq)
+}
+function youtubeKey(k,paste){
+ const mouse=!paste&&k.match(/^\x1b\[<(0|64|65);(\d+);(\d+)M$/)
+ if(mouse){
+   const [,button,x,y]=mouse.map(Number)
+   if(button)return videos.editing?undefined:videos.key(button===64?'k':'j')
+   if(y===2){
+     const tab=youtubeTabs.find(hit=>x>=hit.start&&x<=hit.end)
+     if(!tab)return
+     if(videos.editing)videos.key('\x1b')
+     k=tab.key
+   }else if(x>youtubeLeft&&x<=youtubeLeft+youtubeWidth)return videos.click(y-3,x-youtubeLeft-1)
+   else return
+ }
+ if(!paste&&k==='4'&&!videos.editing)return openYoutube()
+ const result=videos.key(k,paste)
+ if(result==='quit')return quit()
+ if(result==='back'||typeof result==='number'){
+   if(result==='back'&&startPage&&!ctx)return quit()
+   onYoutube=false
+   if(result===5)return openGame()
+   if(result!=='back'&&(modes[result-1]!==command||!ctx))return switchTo(modes[result-1])
+   render()
+ }
+}
 function renderGame(){
  const w=Math.max(8,Math.min(out.columns-6,82)),h=Math.max(1,out.rows-4)
  const left=Math.max(0,Math.floor((out.columns-w-2)/2))
- const {nav,hits}=tabBar(left,w,modes.length)
+ const {nav,hits}=tabBar(left,w,4)
  const page=games.draw(w,h)
+ if(startPage&&!ctx&&page.help)page.help=page.help.replace('Esc Đọc tiếp','Esc Thoát')
  if(page.cover){
    gameHits=[]
    const rows=page.rows.concat(Array(out.rows).fill('')).slice(0,out.rows)
@@ -231,6 +302,7 @@ function closeGame(next=command){
  playing=false
  clearTimeout(gameTimer)
  out.write(easel.clear()+'\x1b[?1004l')
+ if(next==='youtube')return openYoutube()
  if(!switching&&(next!==command||!ctx))return switchTo(next)
  render()
 }
@@ -241,13 +313,14 @@ function gameKey(k){
    const x=Number(mouse[2]),y=Number(mouse[3])
    const hit=gameHits.find(t=>x>=t.x1&&x<=t.x2&&y>=t.y1&&y<=t.y2)
    if(!hit)return
-   if(hit.tab)result=hit.tab<=modes.length?{app:hit.tab}:games.key('m')
+   if(hit.tab)result=hit.tab<=4?{app:hit.tab}:games.key('m')
    else result=games.click(hit,mouse[1]==='2')
  }else if(k.startsWith('\x1b[<')||k==='\x1b[I')return
  else if(k==='\x1b[O')games.blur()
  else result=games.key(k)
  if(result==='quit')return quit()
- if(result==='close')return closeGame()
+ if(result==='close')return startPage&&!ctx?quit():closeGame()
+ if(result?.app===4)return closeGame('youtube')
  if(result?.app)return closeGame(modes[result.app-1])
  render()
 }
@@ -293,17 +366,17 @@ function waitForFeed(f,token){
  else if(!f.status)f.status=f.items.size+' bài · Chờ tab '+brand+' hiện lại.'
  f.wake=setTimeout(check,2200).unref()
 }
-async function load(f,first=false){
+async function load(f,first=false,refresh=false){
  if(f.busy||closed)return
  clearTimeout(f.wake)
  const token=f.token=Symbol()
  let refill=false,paused=false
  f.busy=true
- if(first&&f.url!==home){
+ if(first&&f.url!==home&&!refresh){
    const saved=parent?.comments?.get(f.url)
    if(saved&&Date.now()-saved.time<60000)f.preview=saved.replies
  }
- f.status=f.preview?'Bình luận đã lưu · Đang cập nhật…':first&&f.url!==home?'Đang tải bình luận…':first?(f.excluded?'Đang tìm bài chưa đọc…':'Đang mở '+brand+'…'):'Đang tải thêm…'
+ f.status=refresh?'Đang tải lại bài và bình luận…':f.preview?'Bình luận đã lưu · Đang cập nhật…':first&&f.url!==home?'Đang tải bình luận…':first?(f.excluded?'Đang tìm bài chưa đọc…':'Đang mở '+brand+'…'):'Đang tải thêm…'
  render()
  try{
    if(!f.page)f.page=await ctx.newPage()
@@ -318,7 +391,7 @@ async function load(f,first=false){
    f.source=''
    f.hidden=false
    f.recovery=null
-   const count=f.items.size
+   const count=refresh?0:f.items.size
    if(!first||f.excluded&&f.url===home)await more(p,f,()=>!closed&&token===f.token,status=>{f.status=status;if(current===f)render()},{
      target:first?1:f.url===home&&!inbox?batchSize:1,
      allowRefresh:()=>!first&&!inbox&&ahead(f)<=(facebook?2:LOW),
@@ -328,8 +401,21 @@ async function load(f,first=false){
      }
    })
    else if(f.url!==home){
-     await firstComments(p,f,()=>!closed&&token===f.token)
-     if(current===f&&parent&&token===f.token){
+     const target=feed(f.url)
+     await firstComments(p,target,()=>!closed&&token===f.token)
+     if((current===f||current?.previous===f)&&parent&&token===f.token){
+       if(facebook){
+         const root=target.items.get(f.url)
+         const original=parent.items.get(f.url)
+         if(root&&original)target.items.set(f.url,{...original,...root,width:null,expanded:false})
+       }
+       if(refresh&&!target.items.size)throw Error('Chưa đọc được bài. Nhấn r để thử lại.')
+       f.items=target.items
+       if(refresh){
+         f.pos=0
+         f.selected=f.url
+         f.folded.clear()
+       }
        const cache=parent.comments??=new Map()
        cache.delete(f.url)
        const replies=[...f.items.values()].filter(post=>post.url!==f.url).slice(0,30)
@@ -446,6 +532,7 @@ async function switchTo(next){
 async function quit(){
  if(closed)return
  closed=true
+ const audioStopped=videos.stop()
  if(playing)games.leave()
  preview.clear()
  if(active){
@@ -455,7 +542,9 @@ async function quit(){
    pictures.restore()
    pictures.clicks(false)
  }
+ if(current?.link)await current.page.back()
  await ctx?.close().catch(()=>{})
+ await audioStopped
  closeBridge()
 }
 function notifyInbox(text){
@@ -541,11 +630,14 @@ async function expandPost(f,post){
    try{
      const body=await f.page.expand(post.url)
      if(!body||body===post.body){
-       if(current===f){f.selected=post.url;return key('\r')}
+       if(current===f){
+         if(parent||f.link){f.status='Chưa mở được nội dung. Nhấn r để tải lại bài.';return}
+         f.selected=post.url;return key('\r')
+       }
        return
      }
      post.body=body;post.width=null;post.expandable=false
-   }catch(e){f.status=e.message.startsWith('Tab Facebook')?clean(e.message):'Chưa mở được bài. Nhấn Enter để xem.';return}
+   }catch(e){f.status=/^(Tab Facebook|Facebook chưa hiện đủ)/.test(e.message)?clean(e.message):'Chưa mở được bài. Nhấn Enter để xem.';return}
    finally{post.expanding=false;render()}
  }
  post.expanded=!post.expanded
@@ -768,15 +860,57 @@ function messengerMouse(f,button,x,y){
  }else lastClick=null
  return true
 }
+async function readLink(f,next=false){
+ if(f.busy)return
+ f.busy=true
+ f.status=next?'Đang tải thêm…':'Đang mở liên kết…'
+ render()
+ try{
+   const posts=await f.page.load(next)
+   if(current!==f||closed)return
+   if(!posts.length)throw Error('Chưa đọc được nội dung. Kiểm tra link hoặc quyền xem. Nhấn r để thử lại.')
+   if(!next){f.items.clear();f.pos=0;f.selected=null}
+   const count=f.items.size
+   insert(f,posts)
+   f.status=f.items.size===count?'Chưa thấy thêm nội dung.':''
+ }catch(e){f.status=clean(e.message.split('\n')[0])}
+ finally{f.busy=false;if(current===f)render()}
+}
+function linkKey(k,pasted){
+ if(pasted){linkInput.draft+=k;linkInput.error='';return render()}
+ if(k==='\r'){
+   const link=parseLink(linkInput.draft)
+   if(!link){linkInput.error='Cần link facebook.com hoặc threads.com. Ctrl+U để xóa.';return render()}
+   const target=sessions.get(command)?.target
+   if(!target){linkInput.error='Kết nối lại Chrome trước khi mở link.';return render()}
+   linkInput=null
+   const previous=current
+   clearTimeout(previous.wake)
+   previous.token=null
+   previous.busy=false
+   previous.preview=null
+   current=feed(link.url)
+   current.previous=previous
+   current.link=link
+   current.page=linkedPage(target,link)
+   return readLink(current)
+ }
+ linkInput.error=''
+ edit(linkInput,k)
+ if(!linkInput.composing)linkInput=null
+ render()
+}
 function key(k,pasted=false){
  // Other keys need current positions, so finish any pending scroll frame.
  const rolling=!pasted&&/^\x1b\[(?:[AB]$|<6[45];)/.test(k)
  if(!rolling)frame.flush()
+ if(!pasted&&k==='\x03')return quit()
+ if(onYoutube)return youtubeKey(k,pasted)
+ if(linkInput)return linkKey(k,pasted)
  if(pasted){
    if(!playing&&current.composing){current.draft+=k;keepDraft(current);render()}
    return
  }
- if(k==='\x03')return quit()
  if(playing)return gameKey(k)
  if(inbox&&!switching){
    const mouse=k.match(/^\x1b\[<(\d+);(\d+);(\d+)([Mm])$/)
@@ -804,7 +938,25 @@ function key(k,pasted=false){
  }
  if(current.chat&&current.busy&&current.sending)return
  if(k==='q')return quit()
- if(k==='4'&&!separate&&!closed)return openGame()
+ if(current.link){
+   if(k==='\x1b'||k==='b'||k==='\x1b[D'){
+     const old=current
+     current=old.previous
+     render()
+     old.page.back().then(()=>{
+       if(!parent&&current===old.previous)prefetch(current)
+     }).catch(()=>{})
+     return
+   }
+   if(k==='r')return readLink(current)
+   if(k==='\r')return key('x')
+   if(/^[123o]$/.test(k))return
+ }else if(k==='l'&&!inbox&&!separate&&!switching){
+   linkInput={draft:'',composing:true}
+   return render()
+ }
+ if(k==='4'&&!separate&&!closed)return openYoutube()
+ if(k==='5'&&!separate&&!closed)return openGame()
  if(closed||switching)return
  if(!separate&&/^[123]$/.test(k))return switchTo(modes[Number(k)-1])
  const f=current
@@ -829,9 +981,9 @@ function key(k,pasted=false){
    }
    return
  }
- if(k==='x'&&!inbox&&!parent){
+ if(k==='x'&&!inbox){
    const selected=f.starts.find(p=>p.url===f.selected)
-   return selected?.expand!=null?expandPost(f,f.items.get(f.selected)):key('\r')
+   return selected?.expand!=null?expandPost(f,f.items.get(f.selected)):f.link?undefined:key('\r')
  }
  if(k==='p'&&!inbox){
    const picture=f.starts.find(s=>s.url===f.selected)?.picture
@@ -858,10 +1010,11 @@ function key(k,pasted=false){
    if(k==='r')return refreshChat(f)
    if(k==='i'||k==='\t')return compose(f)
  }
- if(k==='r'&&(!f.busy||f.items.size)){
+ if(k==='r'&&(parent||!f.busy||f.items.size)){
    f.token=null
    f.busy=false
-   if(facebook&&!parent)return reloadFacebook(f)
+   if(parent)return load(f,true,true)
+   if(facebook)return reloadFacebook(f)
    current=feed(f.url)
    current.page=f.page
    if(!social&&!parent)current.excluded=excludePrevious(f)
@@ -872,7 +1025,7 @@ function key(k,pasted=false){
    const x=Number(click[1]),y=Number(click[2])
    const left=f.left
    if(y===1&&f.reloadX&&x>=f.reloadX&&x<=f.right-2)return key('r')
-   if(parent&&y===1&&x>left&&x<=left+10)return key('b')
+   if((parent||f.link)&&y===1&&x>left&&x<=left+10)return key('b')
    const line=f.pos+y-3
    const hit=y>=3&&y<=out.rows-2&&x>left&&x<=f.right&&f.starts.find(s=>line>=s.line&&line<s.end)
    if(!hit){lastClick=null;return}
@@ -888,6 +1041,7 @@ function key(k,pasted=false){
      return watch(f,f.items.get(hit.url)||parent?.items.get(hit.url))
    }
    if(hit.expand===line){
+     f.selected=hit.url
      lastClick=null
      return expandPost(f,f.items.get(hit.url))
    }
@@ -953,6 +1107,7 @@ function key(k,pasted=false){
  }
  if(f.preview)return
  const down=k==='G'||k==='j'||k===' '||k==='\x1b[B'||k==='\x1b[6~'||k.startsWith('\x1b[<65;')
+ if(f.link){if(down&&f.limit-f.pos<out.rows)return readLink(f,true);return}
  if(!down)f.retryPending=false
  else if(!inbox&&f.url===home?ahead(f)<=(facebook?2:LOW):f.limit-f.pos<out.rows){
    if(!inbox&&!parent)f.retryPending=true
@@ -960,6 +1115,8 @@ function key(k,pasted=false){
  }
 }
 async function main(){
+ if(startPage&&(separate||!input.isTTY||!out.isTTY||process.argv.length>(direct?2:3)))
+   return console.log(startPage+'  •  '+(startPage==='game'?'Mở danh sách game':'Mở YouTube')+' trong Ghostty')
  if(arg==='chrome'&&!separate)return require('./src/chrome/chrome-start').start()
  if(social&&(arg||!input.isTTY||!out.isTTY))return console.log(brand+' · Mở www.facebook.com trong Chrome rồi chạy '+command+' trong Ghostty.')
  if(arg==='login'){
@@ -969,7 +1126,7 @@ async function main(){
    await ctx.pages()[0].goto(home+'login',{waitUntil:'domcontentloaded'})
    return
  }
- if(arg||!input.isTTY||!out.isTTY)return console.log('threads  •  Đọc trong Ghostty\nthreads chrome  •  Khởi động Chrome để đọc khi cửa sổ bị che\nthreads login  •  Hướng dẫn đăng nhập\nthreads --separate  •  Dùng hồ sơ riêng')
+ if(!startPage&&(arg||!input.isTTY||!out.isTTY))return console.log('threads  •  Đọc trong Ghostty\nyoutube  •  Mở YouTube\ngame  •  Mở danh sách game\nthreads chrome  •  Khởi động Chrome để đọc khi cửa sổ bị che\nthreads login  •  Hướng dẫn đăng nhập\nthreads --separate  •  Dùng hồ sơ riêng')
  current=feed(home)
  input.setRawMode(true);active=true
  pictures.clicks(true)
@@ -983,6 +1140,8 @@ async function main(){
    setInterval(pollInbox,3000).unref()
  }
  out.on('resize',()=>{display.reset();render()})
+ if(startPage==='youtube')return openYoutube()
+ if(startPage==='game')return openGame()
  render()
  if(!separate)return switchTo(command)
  ctx=await launch()

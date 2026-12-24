@@ -5,7 +5,7 @@ const wait=require('node:timers/promises').setTimeout
 
 // Runs only on the Facebook homepage. The inbox path never clicks a row or link.
 function browser(mode,op,key){
- if(location.origin!=='https://www.facebook.com'||(location.pathname!=='/'&&(mode==='messenger'||!['close','comments','advance'].includes(op))))return null
+ if(location.origin!=='https://www.facebook.com'||(location.pathname!=='/'&&(mode==='messenger'||!['close','comments','advance','reopen','closed','expandRoot','readRoot'].includes(op))))return null
  if(mode==='facebook'&&op==='step'){
    return {posts:browser(mode,'read',null),state:browser(mode,'advance',null)}
  }
@@ -49,10 +49,15 @@ function browser(mode,op,key){
    })
  }
  const modal=all(document,'[role=dialog]').filter(d=>visible(d)&&!d.closest('[role=banner]')).at(-1)
- if(op==='close'){
+ if(op==='closed')return !modal&&location.pathname==='/'
+ if(op==='reopen'&&!modal)return location.pathname==='/'?'closed':'blocked'
+ if(op==='close'||op==='reopen'){
+   if(op==='reopen'&&(modal.__ghosttyPost!==key||
+     all(modal,'textarea,input').some(e=>e.value&&visible(e))))return 'blocked'
    const close=modal?.querySelector('[role=button][aria-label="Đóng"],[role=button][aria-label="Close"]')
-   if(close&&!all(modal,'[contenteditable=true]').some(e=>text(e)))close.click()
-   return true
+   if(!close||all(modal,'[contenteditable=true]').some(e=>text(e)||e.querySelector('img,video')))return 'blocked'
+   close.click()
+   return 'closing'
  }
  if(op==='visible')return !document.hidden&&!modal
  if(op==='locate'){
@@ -75,9 +80,23 @@ function browser(mode,op,key){
    const main=document.querySelector('[role=main]')
    return scroll(main?.querySelector('[data-ad-rendering-role=story_message],[data-ad-preview=message]')||main)
  }
+ const moreButton=message=>all(message,'[role=button],button').find(e=>
+   /^(Xem thêm|See more)$/i.test(text(e)||e.getAttribute('aria-label'))&&visible(e)&&!e.closest('a'))
+ const rootMessage=()=>modal?.querySelector('[data-ad-rendering-role=story_message],[data-ad-preview=message]')
+ if(op==='expandRoot'||op==='readRoot'){
+   const message=rootMessage()
+   if(!message||modal.__ghosttyPost!==key)return null
+   const button=moreButton(message)
+   if(op==='readRoot')return button?null:text(message)
+   const preview=text(message).replace(/(?:Xem thêm|See more)\s*$/i,'').replace(/[.\s…]+$/,'')
+   if(!button)return null
+   button.click()
+   return preview
+ }
  if(op==='comments'){
-   if(!modal)return []
-   return all(modal,'[role=article]').filter(visible).flatMap((a,i)=>{
+   if(!modal)return key?null:[]
+   if(key)modal.__ghosttyPost=key
+   const replies=all(modal,'[role=article]').filter(visible).flatMap((a,i)=>{
      const author=a.querySelector('a[role=link] span[dir=auto],a[role=link] span')
      const name=text(author)||text(a.querySelector('a[role=link]'))
      const body=all(a,'div[dir=auto]').filter(el=>el.closest('[role=article]')===a&&!el.closest('a,[role=button]')&&!el.querySelector('div[dir=auto]')).map(text).filter(v=>v&&v!==name).join('\n')
@@ -86,6 +105,9 @@ function browser(mode,op,key){
      const offset=author?.getBoundingClientRect().left??a.getBoundingClientRect().left
      return name&&body?[{name,body,depth,offset,time:'',url:'reply-'+name+'-'+body}]:[]
    })
+   const message=rootMessage()
+   if(key&&text(message)&&visible(message))replies.unshift({url:key,body:text(message),expandable:!!moreButton(message)})
+   return replies
  }
  const result=[]
  for(const message of all(document,'[role=main] [data-ad-rendering-role=story_message],[role=main] [data-ad-preview=message]')){
@@ -99,14 +121,23 @@ function browser(mode,op,key){
    if(!name||!body)continue
    let id=0
    for(const char of name+'\n'+body)id=(id*31+char.codePointAt(0))>>>0
-   const saved=message.__ghosttyExpanded
+   const saved=message.__ghosttyExpanded||box.__ghosttyExpanded
    const url=saved&&saved.name===name&&body.startsWith(saved.prefix)?saved.url:'fb-'+id
-   const expand=all(message,'[role=button],button').find(e=>/^(Xem thêm|See more)$/i.test(text(e))&&visible(e))
+   const expand=moreButton(message)
+   if(op==='expanded'){
+     if(key===url){
+       const content=body.replace(/[.\s…]+$/,'')
+       return !expand&&content.length>saved?.preview?.length?body:null
+     }
+     continue
+   }
    if(op==='expand'&&key===url){
-     if(!expand||modal||expand.closest('a'))return null
-     message.__ghosttyExpanded={url,name,prefix:body.replace(/(?:Xem thêm|See more)\s*$/i,'').replace(/[.\s…]+$/,'').slice(0,48)}
+     if(modal)return null
+     if(!expand)return saved?.url===url?saved.preview:null
+     const preview=body.replace(/(?:Xem thêm|See more)\s*$/i,'').replace(/[.\s…]+$/,'')
+     box.__ghosttyExpanded=message.__ghosttyExpanded={url,name,preview,prefix:preview.slice(0,48)}
      expand.click()
-     return text(message)
+     return preview
    }
    const button=box.querySelector('[data-ad-rendering-role=comment_button]')?.closest('[role=button]')
    const label=button?.getAttribute('aria-label')||''
@@ -129,6 +160,7 @@ function browser(mode,op,key){
    const images=large.filter(e=>e.closest('[role=article]')===image.closest('[role=article]')).map(e=>[e.currentSrc||e.src,e.srcset])
    result.push({name,body,url,image:image?.currentSrc||image?.src,images,video:video?(Number.isFinite(video.duration)?Math.round(video.duration):0):undefined,expandable:!!expand,top:Math.round(box.getBoundingClientRect().top+scrollY),time:'',replies:label.match(/([\d.,]+) (?:bình luận|comments?)/i)?.[1]})
  }
+ if(op==='expanded')return null
  return op==='open'||op==='reveal'?'missing':result
 }
 
@@ -166,8 +198,9 @@ async function connectSocial(mode,target){
  }
  const page={
   expand:key=>queue(async()=>{
-    if(done||url!==home||mode!=='facebook')return null
-    let body=await run('expand',key),back=null
+    if(done||mode!=='facebook'||url!==home&&url!==key)return null
+    const detail=url!==home
+    let body=await run(detail?'expandRoot':'expand',key),back=null
     try{
       if(Array.isArray(body)){
         back=await run('scroll')
@@ -176,9 +209,17 @@ async function connectSocial(mode,target){
         else if(!done&&await run('hidden'))throw Error('Tab Facebook đang bị ẩn. Để lộ tab trong Chrome rồi bấm Xem thêm lại.')
       }
       if(typeof body!=='string')return null
-      await wait(90)
-      const posts=await run('read')
-      return posts?.find(p=>p.url===key)?.body||body
+      // Facebook may replace the message node or render the full text later.
+      let previous=null
+      for(let i=0;i<16&&!done;i++){
+        await wait(i<2?90:200)
+        if(done)return null
+        const full=await run(detail?'readRoot':'expanded',key)
+        if(full&&full.replace(/[.\s…]+$/,'').length>body.length&&full===previous)return full
+        previous=full
+      }
+      if(!done)throw Error('Facebook chưa hiện đủ nội dung. Nhấn x để thử lại.')
+      return null
     }finally{
       // Later reads continue from where the feed stopped.
       if(Number.isFinite(back)&&!done)await run('seek',back)
@@ -207,14 +248,26 @@ async function connectSocial(mode,target){
   goto(next,{valid=()=>true}={}){return queue(async()=>{
     if(done||!valid())return
     if(mode==='messenger'||next!==home){
-      if(next===url&&owned&&mode!=='messenger')return
+      if(next===url&&owned&&mode==='facebook'){
+        const state=await run('reopen',next)
+        if(state!=='closing'&&state!=='closed')throw Error('Chưa tải lại được. Kiểm tra bản nháp hoặc hộp thoại Facebook.')
+        if(state==='closing'){
+          for(let i=0;i<16;i++){
+            await wait(100)
+            if(done||!valid())return
+            if(await run('closed'))break
+            if(i===15)throw Error('Facebook chưa đóng bài. Nhấn r để thử lại.')
+          }
+        }
+        owned=false
+      }
       let state
       if(mode==='facebook'){
         const result=await run('locate',{url:next,top:positions.get(next)})
         if(!result)throw Error('Tab Facebook đã đổi trang.')
         state=result.state
         if(Number.isFinite(result.restore)){
-          restore=result.restore
+          restore??=result.restore
           for(const delay of [0,60,150,300,500,650]){
             if(state!=='missing')break
             if(delay)await wait(delay)
@@ -234,7 +287,8 @@ async function connectSocial(mode,target){
   async read(){
     await nav
     if(done)return []
-    const items=await run(url===home?'read':'comments')||[]
+    const items=url===home?await run('read'):await run('comments',url)
+    if(!items)return []
     for(const item of items)if(Number.isFinite(item.top))positions.set(item.url,item.top)
     return items
   },

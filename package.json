@@ -24,6 +24,8 @@
   "bin": {
     "threads": "index.js",
     "facebook": "index.js",
-    "messenger": "index.js"
+    "messenger": "index.js",
+    "youtube": "index.js",
+    "game": "index.js"
   }
 }

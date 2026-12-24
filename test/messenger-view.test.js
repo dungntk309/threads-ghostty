@@ -6,7 +6,7 @@ const {view}=require('../src/messenger/messenger-view')
 const {edit}=require('../src/messenger/composer')
 const {conversation}=require('../src/messenger/chat')
 const clean=s=>s
-const labels=['Facebook','Threads','Messenger']
+const labels=['Facebook','Threads','Messenger','YouTube','Game']
 const plain=s=>s.replace(/\x1b\[[\d;]*m/g,'')
 const feed=(url,items)=>({url,items:new Map(items.map(p=>[p.url,p])),pos:0,starts:[],limit:0,status:'',busy:false})
 function data(){
@@ -49,7 +49,9 @@ test('Click targets match the drawn text',()=>{
    const {list,chat}=data()
    let rows=draw(list,null,cols)
    assert.equal(at(list,...find(rows,'Tuyết 2')).select,'c2')
-   assert.equal(at(list,...find(rows,'2 Threads')).key,'2')
+   assert.equal(at(list,...find(rows,'2 T')).key,'2')
+   assert.equal(at(list,...find(rows,'4 Y')).key,'4')
+   assert.equal(at(list,...find(rows,'5 G')).key,'5')
    assert.equal(at(list,...find(rows,'↻')).key,'r')
    rows=draw(chat,list,cols)
    assert.equal(at(chat,...find(rows,'Esc Quay')).key,'b')

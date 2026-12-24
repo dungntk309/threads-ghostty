@@ -1,7 +1,38 @@
 function execute(args) {
   const [op,win,id,value]=args
   // Application('Google Chrome') may resolve to an unrelated test browser.
-  const apps=$.NSRunningApplication.runningApplicationsWithBundleIdentifier('com.google.Chrome')
+  const openingPlayer=op==='ytEnsure'||op==='ytOpen'||op==='ytHome'
+  const chromeApps=()=>$.NSRunningApplication.runningApplicationsWithBundleIdentifier('com.google.Chrome')
+  let apps=chromeApps()
+  // Read this before Chrome starts, because starting can also take the focus.
+  const ghosts=$.NSRunningApplication.runningApplicationsWithBundleIdentifier('com.mitchellh.ghostty')
+  const ghostty=openingPlayer&&ghosts.count?Application(ghosts.firstObject.processIdentifier):null
+  const keepFocus=!!ghostty&&ghostty.frontmost()
+  // Chrome can come forward again after the first restore. Wait until Ghostty
+  // stays in front, so that Enter reaches the reader.
+  function holdFocus(pid){
+    if(!keepFocus)return
+    const chrome=Application(pid)
+    const host=Application.currentApplication()
+    host.includeStandardAdditions=true
+    for(let n=0,quiet=0;n<40&&quiet<14;n++){
+      if(chrome.frontmost()){
+        host.doShellScript('/usr/bin/open -b com.mitchellh.ghostty')
+        quiet=0
+      }else quiet++
+      delay(0.05)
+    }
+  }
+  function openChrome(){
+    const host=Application.currentApplication()
+    host.includeStandardAdditions=true
+    host.doShellScript('/usr/bin/open -g -b com.google.Chrome')
+  }
+  const launching=openingPlayer&&!apps.count
+  if(launching){
+    openChrome()
+    for(let n=0;n<40&&!apps.count;n++){delay(0.1);apps=chromeApps()}
+  }
   if(!apps.count)throw Error('Hãy mở Chrome trước.')
   const front=$.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier
   const get=(obj,k)=>ObjC.unwrap(obj.valueForKey(k))
@@ -10,10 +41,16 @@ function execute(args) {
     const pid=apps.objectAtIndex(j).processIdentifier
     const app=$.SBApplication.applicationWithProcessIdentifier(pid)
     const ws=app.valueForKey('windows')
-    const ids=ObjC.deepUnwrap(ws.valueForKey('id')).map(String)
+    let ids=ObjC.deepUnwrap(ws.valueForKey('id'))||[]
+    if(openingPlayer&&!ids.length&&apps.count===1){
+      // Closing the last window on macOS can leave Chrome running.
+      if(!launching)openChrome()
+      for(let n=0;n<25&&!ids.length;n++){delay(0.1);ids=ObjC.deepUnwrap(ws.valueForKey('id'))||[]}
+    }
+    ids=ids.map(String)
     for(let n=0;n<ids.length;n++){
       const wid=ids[n]
-      if(win&&wid!==win)continue
+      if(win&&wid!==win&&!openingPlayer)continue
       const raw=ws.objectWithID(Number(wid))
       if(get(raw,'mode')!=='normal')continue
       windows.push({app,pid,raw,wid,front:pid===front&&n===0,tabs:raw.valueForKey('tabs')})
@@ -43,9 +80,108 @@ function execute(args) {
     if(select&&get(w.raw,'activeTabIndex')!==i+1)w.raw.setValueForKey($(i+1),'activeTabIndex')
     return JSON.stringify([w.wid,tabId])
   }
+  // This exact marker opts a blank tab into reuse. Never take over a user's YouTube tab.
+  const marker='#threads-ghostty-youtube'
+  const idlePlayer='about:blank'+marker
+  const landing='https://www.youtube.com/'+marker
+  const playerURL=video=>'https://www.youtube.com/watch?v='+video+marker
+  const watch=u=>/^https:\/\/www\.youtube\.com\/watch\?/.test(u)
+  // Chrome brings its window forward when Apple Events set a tab's URL.
+  // Navigate inside the page instead, without activating the browser.
+  function replacePlayer(tab,url){
+    // The mark lasts until the new page loads, so ytHome does not replace it.
+    const code='location.replace('+JSON.stringify(url)+');window.ghosttyNav=true'
+    if(!ObjC.unwrap(tab.performSelectorWithObject('executeJavascript:',$(code))))
+      throw Error('Kiểm tra quyền JavaScript trong Chrome.')
+  }
+  if(openingPlayer){
+    const ensure=op==='ytEnsure'
+    // Chrome's scripting dictionary exposes windows, not profile names.
+    // Require both reader sites in the same normal window, even from a feed.
+    const shared=windows.filter(window=>{
+      const urls=ObjC.deepUnwrap(window.tabs.valueForKey('URL'))
+      return urls.some(u=>/^https:\/\/(?:www\.)?threads\.(?:com|net)\//.test(u))&&
+             urls.some(u=>/^https:\/\/(?:www\.)?facebook\.com\//.test(u))
+    })
+    const w=shared.find(window=>window.wid===win)||(shared.length===1?shared[0]:null)
+    if(!w){
+      if(launching)holdFocus(apps.objectAtIndex(0).processIdentifier)
+      return 'profileMissing'
+    }
+    if(op==='ytOpen'&&!/^[-\w]{11}$/.test(value))throw Error('ID YouTube không hợp lệ.')
+    const urls=ObjC.deepUnwrap(w.tabs.valueForKey('URL'))
+    const ids=ObjC.deepUnwrap(w.tabs.valueForKey('id')).map(String)
+    if(op==='ytHome'){
+      if(!/^[\w-]+$/.test(value))throw Error('Yêu cầu không hợp lệ.')
+      const site=u=>/^https:\/\/www\.youtube\.com\//.test(u)
+      let at=urls.findIndex(u=>site(u)&&u.endsWith(marker))
+      if(at<0)at=urls.findIndex(site)
+      if(at<0)at=urls.indexOf(idlePlayer)
+      if(at<0)return 'missing'
+      const tab=w.tabs.objectWithID(Number(ids[at]))
+      const run=code=>ObjC.unwrap(tab.performSelectorWithObject('executeJavascript:',$(code)))
+      if(urls[at]===idlePlayer){
+        if(!run('!!window.ghosttyNav'))replacePlayer(tab,landing)
+        return 'loading'
+      }
+      // This only reads. The page and any playing video stay as they are.
+      return run(`(()=>{
+        if(location.origin!=='https://www.youtube.com')return 'loading'
+        const token=${JSON.stringify(value)}
+        let job=window.ghosttyHome
+        if(job?.token!==token){
+          job=window.ghosttyHome={token}
+          fetch('/',{credentials:'include',signal:AbortSignal.timeout(12000)}).then(r=>r.ok?r.text():'').then(html=>{
+            const start=html.indexOf('var ytInitialData = ')
+            const end=html.indexOf('</script>',start)
+            job.reply=start<0||end<0?'failed':html.includes('"LOGGED_IN":true')?html.slice(start,end+9):'guest'
+          }).catch(()=>job.reply='failed')
+        }
+        if(!job.reply)return 'loading'
+        delete window.ghosttyHome
+        return job.reply
+      })()`)||'loading'
+    }
+    let pos=urls.findIndex(u=>u===idlePlayer||u===landing)
+    if(pos<0)pos=urls.findIndex(u=>watch(u)&&u.endsWith(marker))
+    if(ensure&&urls.some(u=>u===idlePlayer||/^https:\/\/www\.youtube\.com\//.test(u)))return w.wid
+    if(pos<0){
+      const candidates=urls.map((url,i)=>watch(url)?i:-1).filter(i=>i>=0)
+      if(candidates.length===1){
+        pos=candidates[0]
+        if(args[4]!==ids[pos])return JSON.stringify({reuse:ids[pos]})
+      }else if(candidates.length>1&&args[4]!=='create')return 'null'
+    }
+    if(pos>=0){
+      const owned=w.tabs.objectWithID(Number(ids[pos]))
+      if(get(owned,'URL')!==urls[pos])throw Error('Tab đã đổi trang.')
+      if(!urls[pos].endsWith(marker)){
+        const draft=ObjC.unwrap(owned.performSelectorWithObject('executeJavascript:',$("!!document.querySelector('[contenteditable=true]:focus,textarea:focus')")))
+        if(draft)throw Error('Tab đang soạn bình luận.')
+      }
+      replacePlayer(owned,playerURL(value))
+      return JSON.stringify([w.wid,ids[pos]])
+    }
+    // Chrome selects a newly appended tab. Restore the previous tab before
+    // starting navigation so the reader stays visible and keeps loading.
+    const chrome=Application(w.pid)
+    const list=chrome.windows.byId(w.wid).tabs
+    const previous=get(w.tabs.objectAtIndex(get(w.raw,'activeTabIndex')-1),'id')
+    const tab=chrome.Tab({url:ensure?landing:playerURL(value)})
+    list.push(tab)
+    const tabId=String(tab.id())
+    const updated=ObjC.deepUnwrap(w.tabs.valueForKey('id')).map(String)
+    const position=updated.indexOf(String(previous))+1
+    if(position&&updated[get(w.raw,'activeTabIndex')-1]===tabId)
+      w.raw.setValueForKey($(position),'activeTabIndex')
+    holdFocus(w.pid)
+    return ensure?w.wid:JSON.stringify([w.wid,tabId])
+  }
   const w=windows.find(w=>ObjC.deepUnwrap(w.tabs.valueForKey('id')).map(String).includes(id))
+  if(!w&&['ytControl','ytNext','ytPark'].includes(op))return 'closed'
   if(!w)throw Error('Tab đã đóng hoặc Chrome vừa khởi động lại. Chọn lại ứng dụng bằng phím 1, 2 hoặc 3.')
   const raw=w.tabs.objectWithID(Number(id))
+  const readerURL=u=>/^https:\/\/www\.(facebook|threads)\.com\//.test(u)
   if(op==='showFB'){
     if(!canonical(get(raw,'URL')).startsWith(home))throw Error('Tab Facebook đã đổi trang.')
     const position=ObjC.deepUnwrap(w.tabs.valueForKey('id')).map(String).indexOf(id)+1
@@ -74,8 +210,67 @@ function execute(args) {
     return 'resumed'
   }
   const t={execute:({javascript})=>ObjC.unwrap(raw.performSelectorWithObject('executeJavascript:',$(javascript)))}
+  if(op==='ytControl'||op==='ytPark'||op==='ytNext'){
+    if(!/^[-\w]{11}$/.test(value))throw Error('ID YouTube không hợp lệ.')
+    let address=get(raw,'URL')
+    if(op==='ytPark'){
+      // Quit may land before location.replace has committed the watch page.
+      for(let i=0;i<20&&(!address||address==='about:blank'||address===idlePlayer||address===landing);i++){
+        delay(0.05)
+        address=get(raw,'URL')
+      }
+    }
+    if(!address||address==='about:blank'||address===idlePlayer||address===landing)return 'loading'
+    if(!watch(address)||
+       !new RegExp('[?&]v='+value+'(?:&|#|$)').test(address))return 'changed'
+    if(op==='ytNext'){
+      if(!/^[-\w]{11}$/.test(args[4]))throw Error('ID YouTube không hợp lệ.')
+      replacePlayer(raw,playerURL(args[4]))
+      return 'opened'
+    }
+    if(op==='ytPark'){
+      replacePlayer(raw,idlePlayer)
+      return 'parked'
+    }
+    const command=args[4]
+    return t.execute({javascript:`(()=>{
+      if(location.origin!=='https://www.youtube.com'||new URL(location.href).searchParams.get('v')!==${JSON.stringify(value)})return 'loading'
+      const v=document.querySelector('#movie_player video')
+      if(!v)return 'loading'
+      if(v.ended&&!v.closest('.ad-showing'))return 'ended'
+      const command=${JSON.stringify(command)}
+      if(command==='pause')v.pause()
+      if(command==='play'&&v.paused){
+        v.dataset.ghosttyPlay='pending'
+        v.play().then(()=>delete v.dataset.ghosttyPlay,e=>v.dataset.ghosttyPlay=e.name)
+        return 'starting'
+      }
+      if(v.paused&&v.dataset.ghosttyPlay==='NotAllowedError')return 'blocked'
+      if(!v.paused&&v.readyState<2)return 'starting'
+      return v.paused?'paused':'playing'
+    })()`})||'permission'
+  }
   if(w.front&&String(get(w.tabs.objectAtIndex(get(w.raw,'activeTabIndex')-1),'id'))===id)throw Error('Quay lại Ghostty rồi cuộn tiếp.')
   const url=canonical(get(raw,'URL'))
+  if(['openReader','readLink','closeReader','reloadReader'].includes(op)){
+    const address=get(raw,'URL')
+    if(!readerURL(address))throw Error('Tab đã đổi trang.')
+    if(op==='readLink')return t.execute({javascript:value})
+    const draft=t.execute({javascript:`[...document.querySelectorAll('textarea,input,[contenteditable=true]')].some(e=>e.getClientRects().length&&(e.value||e.innerText.trim()||e.querySelector('img,video')))`})
+    if(op==='reloadReader'){
+      if(draft||address!==value)throw Error('Tab đã đổi trang hoặc có bản nháp.')
+      t.execute({javascript:'location.reload()'})
+      return 'null'
+    }
+    if(op==='openReader'){
+      if(!readerURL(value)||draft||t.execute({javascript:`!!document.querySelector('[role=dialog]')`}))
+        throw Error('Kiểm tra bản nháp hoặc hộp thoại trên tab đang đọc.')
+      if(address!==value)t.execute({javascript:'location.assign('+JSON.stringify(value)+')'})
+      return address
+    }
+    if(address===value&&!draft)t.execute({javascript:'history.back()'})
+    return 'null'
+  }
   if(op==='fb'){
     if(!url.startsWith(home))throw Error('Tab Facebook đã đổi trang.')
     if(value!==undefined)return t.execute({javascript:value})

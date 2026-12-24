@@ -94,14 +94,14 @@ function arcade(folder=FOLDER,now=()=>performance.now(),pictures=()=>false){
    if(k==='z')return cover()
    if(k==='q')return 'quit'
    if(k==='\x1b'||k==='b')return 'close'
-   if(!game?.digits&&/^[123]$/.test(k))return {app:Number(k)}
+   if(!game?.digits&&/^[1234]$/.test(k))return {app:Number(k)}
    if(!game){
      if(k==='k'||k==='\x1b[A')pick=Math.max(0,pick-1)
      else if(k==='j'||k==='\x1b[B')pick=Math.min(list.length-1,pick+1)
      else if(k==='\r'||k===' ')open(pick)
      return
    }
-   if(k==='m'||k==='4'&&!game.digits)return menu()
+   if(k==='m'||k==='5'&&!game.digits)return menu()
    tick()
    const again=armed
    armed=false
