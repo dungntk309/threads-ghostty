@@ -1,7 +1,7 @@
-const fs=require('node:fs'),path=require('node:path')
+const path=require('node:path')
 const {pack,paint,clock}=require('./board')
 const list=[require('./game'),require('./mines'),require('./sudoku'),require('./tetris'),require('./candy'),require('./sokoban'),require('./tubes'),require('./snake')]
-const FOLDER=process.env.THREADS_GAME_DIR||path.join(require('node:os').homedir(),'Library/Application Support/threads-ghostty')
+const {FOLDER,readJSON,writeJSON}=require('../store')
 
 const COVER=[
  '$ npm test','','> test','> node --test','',
@@ -9,13 +9,6 @@ const COVER=[
    .map((name,i)=>'✔ '+name+' ('+(18+i*37%91)+'.'+(204+i*83)+'ms)'),
  '','ℹ tests 10','ℹ pass 10','ℹ fail 0','ℹ skipped 0','','Watching for file changes…'
 ]
-function readJSON(file){try{return JSON.parse(fs.readFileSync(file,'utf8'))}catch{return null}}
-function writeJSON(file,value){
- fs.mkdirSync(path.dirname(file),{recursive:true,mode:0o700})
- const temp=file+'.'+process.pid
- fs.writeFileSync(temp,JSON.stringify(value),{mode:0o600})
- fs.renameSync(temp,file)
-}
 // Holds the game list and the open game. key and click return what the reader
 // has to do: 'quit', 'close', { app }, or nothing when only the screen changed.
 // pictures tells whether the window can show a board as a picture.

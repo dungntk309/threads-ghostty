@@ -99,11 +99,13 @@ Các bài dài hơn sáu dòng được rút gọn trên bảng tin. Nếu Threa
 
 Nhấn `4`, **bấm một lần vào tiêu đề hoặc tên kênh để phát**. Bấm lại cùng dòng để tạm dừng hoặc nghe tiếp. Có thể dùng `↑` / `↓` rồi `Enter`. Nhấn `Space` để tạm dừng hoặc tiếp tục bài đang phát và `s` để dừng. `Esc` quay lại trang đang đọc và vẫn giữ âm thanh. Nhấn `4` để điều khiển lại hoặc `q` để thoát trình đọc và dừng phát. Khi dừng hoặc thoát, trình đọc đưa tab phát về `about:blank#threads-ghostty-youtube` để dùng lại. Giữ tab trống này để lần sau phát ngay trong nền. Nếu đã đóng tab YouTube, chạy `youtube`, nhấn `4` hoặc chọn bài để mở lại tab phát. Trình đọc dùng lại tab đã đánh dấu nếu còn. Nếu có một tab video do bạn tự mở, nhấn `y` khi được hỏi để thay video trong tab đó. Nếu có nhiều tab video riêng, nhấn `y` khi được hỏi để tạo tab phát riêng. Khi tạo tab, Chrome có thể hiện thoáng qua.
 
-Khi mở, trình đọc hiện **Trang chủ**: các video YouTube đang gợi ý cho tài khoản đăng nhập trong Chrome. Nhấn `h` để về trang chủ, `r` để lấy gợi ý mới. Trình đọc tải trang chủ bằng tab YouTube trong Chrome và không đổi video đang phát. Shorts và danh sách phát không hiện.
+Khi mở, trình đọc hiện **Trang chủ**: các video YouTube đang gợi ý cho tài khoản đăng nhập trong Chrome. Nhấn `h` để về trang chủ, `r` để lấy gợi ý mới. Trình đọc tải trang chủ bằng tab YouTube trong Chrome và không đổi video đang phát. Shorts và danh sách phát không hiện. Cuộn gần cuối, trình đọc tải lại trang chủ và nối thêm các gợi ý chưa có.
 
 Trong tab YouTube, nhấn `6` để xem **Review phim** hoặc `7` để mở **Audio** (tìm theo từ khóa `lanh audio`). Bấm tên chủ đề hoặc dùng `←` / `→` để đổi chủ đề. Khi cửa sổ hẹp, bấm mũi tên hai bên tên chủ đề. Nhấn `/` để nhập từ khóa rồi nhấn `Enter`. Trình đọc gửi từ khóa đến YouTube và hiển thị kết quả công khai. Nhấn `r` để tìm lại. Nhấn `c` để sao chép link đã chọn hoặc `⌘` + bấm link ở cuối màn hình để mở trên YouTube.
 
 Nhấn `a` để thêm vào hàng đợi, `Tab` để đổi danh sách và `d` để bỏ khỏi hàng đợi. Khi nghe hết một bài trong hàng đợi, trình đọc phát tiếp đến hết danh sách. `n` và `p` phát bài kế tiếp hoặc trước đó, theo thứ tự kết quả nếu hàng đợi trống.
+
+Nhấn `t` để bật hoặc tắt **Tự phát**: hết bài thì phát bài kế tiếp trong danh sách bạn đã chọn bài. Hàng đợi vẫn được ưu tiên. Hàng đợi và lựa chọn Tự phát được lưu trong `~/Library/Application Support/threads-ghostty/youtube.json`.
 
 ## Chơi game
 

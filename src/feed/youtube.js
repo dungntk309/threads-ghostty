@@ -68,9 +68,16 @@ function clip(text,n){
  }
  return out+'…'
 }
-function youtube(redraw,lookup=search,start=(id,onState,permission)=>require('./player').play(id,onState,'',undefined,permission),home){
+function youtube(redraw,lookup=search,start=(id,onState,permission)=>require('./player').play(id,onState,'',undefined,permission),home,store){
  let player,paused=false,ready=false,confirmation,stopping
- const queue=[]
+ // Check the saved file, because its text goes to the terminal.
+ const saved=store?.load()
+ const queue=(Array.isArray(saved?.queue)?saved.queue:[]).filter(v=>/^[\w-]{11}$/.test(v?.id)).slice(0,500)
+   .map(v=>({id:v.id,title:clean(v.title),channel:clean(v.channel),duration:clean(v.duration),views:clean(v.views)}))
+ let auto=saved?.auto===true,source=[],extra,dry=false
+ function save(){
+   try{store?.save({queue,auto})}catch{status='Chưa lưu được hàng đợi.'}
+ }
  const labels=['Nhạc Việt','Lo-fi','Podcast Việt','Công nghệ','Du lịch','Review phim','Audio']
  if(home)labels.unshift(homeTopic)
  const searches={'Du lịch':'Du lịch Việt Nam',Audio:audioQuery}
@@ -84,6 +91,8 @@ function youtube(redraw,lookup=search,start=(id,onState,permission)=>require('./
  async function find(q){
    if(!q)return
    controller?.abort()
+   extra?.abort()
+   extra=null;dry=false
    const request=controller=new AbortController()
    if(topics.includes(q))topic=topics.indexOf(q)
    results=[];index=0
@@ -98,8 +107,45 @@ function youtube(redraw,lookup=search,start=(id,onState,permission)=>require('./
    }catch(e){if(controller===request)status=atHome?e.message:'Không tìm được video. Nhấn r để thử lại.'}
    finally{if(controller===request){controller=null;redraw()}}
  }
+ // YouTube suggests some other videos on each load of the home page.
+ async function more(){
+   if(!home||query!==homeTopic||controller||extra||!results.length)return
+   const request=extra=new AbortController(),target=results
+   const count=target.length
+   redraw()
+   try{
+     for(let i=0;i<3&&target.length<count+8;i++){
+       const found=await home(request.signal)
+       if(extra!==request)return
+       const known=new Set(target.map(v=>v.id))
+       target.push(...found.filter(v=>!known.has(v.id)))
+     }
+     dry=target.length===count
+     if(dry)status='Chưa có gợi ý mới. Nhấn r để tải lại.'
+   }catch(e){if(extra===request){dry=true;status=e.message}}
+   finally{if(extra===request){extra=null;redraw()}}
+ }
+ // After a load without new videos, try again only from the last row.
+ const nearEnd=pos=>pos>=results.length-(dry?1:6)
+ function next(){
+   const pos=queue.findIndex(v=>v.id===selected.id)
+   if(pos>=0&&queue[pos+1]){
+     if(showQueue)index=pos+1
+     return queue[pos+1]
+   }
+   if(!auto)return
+   const at=source.findIndex(v=>v.id===selected.id)
+   if(at<0)return
+   if(source===results){
+     if(nearEnd(at+1))more()
+     // Follow the playing row unless the user moved to another one.
+     if(!showQueue&&index===at&&source[at+1])index=at+1
+   }
+   return source[at+1]
+ }
  function choose(item,permission){
    if(!item)return
+   if(results.includes(item))source=results
    confirmation=null
    selected=item
    ready=paused=false
@@ -108,12 +154,8 @@ function youtube(redraw,lookup=search,start=(id,onState,permission)=>require('./
    player?.stop()
    const current=player=start(item.id,(isPaused=false,ended=false)=>{
      if(player===current&&ended){
-       const pos=queue.findIndex(v=>v.id===selected.id)
-       if(pos>=0&&queue[pos+1]){
-         if(showQueue)index=pos+1
-         choose(queue[pos+1])
-         redraw()
-       }
+       const following=next()
+       if(following){choose(following);redraw()}
        return
      }
      if(player===current&&(!ready||paused!==isPaused)){ready=true;paused=isPaused;redraw()}
@@ -161,19 +203,23 @@ function youtube(redraw,lookup=search,start=(id,onState,permission)=>require('./
      return find(topics[topic])
    }
    else if(k==='\t'){showQueue=!showQueue;index=0;status=''}
-   else if(k==='j'||k==='\x1b[B')index=Math.max(0,Math.min(items.length-1,index+1))
+   else if(k==='j'||k==='\x1b[B'){
+     index=Math.max(0,Math.min(items.length-1,index+1))
+     if(!showQueue&&nearEnd(index))more()
+   }
    else if(k==='k'||k==='\x1b[A')index=Math.max(0,index-1)
    else if(player&&(k===' '||(k==='\r'&&items[index]?.id===selected.id))){
      paused=!paused
      player.pause(paused)
    }else if(k==='\r')choose(items[index])
    else if(k==='s'&&player)stopAudio()
+   else if(k==='t'){auto=!auto;status=auto?'Tự phát: bật. Hết bài sẽ phát bài kế tiếp.':'Tự phát: tắt.';save()}
    else if(k==='a'&&items[index]){
      const item=items[index]
      if(queue.some(v=>v.id===item.id))status='Đã có trong hàng đợi.'
-     else{queue.push(item);status='Đã thêm vào hàng đợi · '+queue.length+' video'}
+     else{queue.push(item);status='Đã thêm vào hàng đợi · '+queue.length+' video';save()}
    }else if(k==='d'&&showQueue){
-     queue.splice(index,1);index=Math.max(0,Math.min(index,queue.length-1));status=''
+     queue.splice(index,1);index=Math.max(0,Math.min(index,queue.length-1));status='';save()
    }else if(k==='n'||k==='p'){
      const order=queue.length?queue:results
      if(order.length){
@@ -227,7 +273,7 @@ function youtube(redraw,lookup=search,start=(id,onState,permission)=>require('./
      rows.push(line)
    }
    const resultLabel=query&&(!topics.includes(query)||query===audioQuery)?'Kết quả “'+clip(query,Math.max(1,w-15))+'”':'Kết quả'
-   put('36',(showQueue?'Hàng đợi':resultLabel)+'  '+items.length+'    ·    Tab  '+(showQueue?'Kết quả':'Hàng đợi  '+queue.length),'\t')
+   put('36',(showQueue?'Hàng đợi':resultLabel)+'  '+items.length+'    ·    Tab  '+(showQueue?'Kết quả':'Hàng đợi  '+queue.length)+(extra&&!showQueue?'    ·    Đang tải thêm…':''),'\t')
    const available=h-rows.length-3
    const step=h>=13&&available>=2?2:1
    const count=Math.max(1,Math.floor(available/step))
@@ -247,7 +293,7 @@ function youtube(redraw,lookup=search,start=(id,onState,permission)=>require('./
    while(rows.length<h-3)rows.push('')
    put('2','─'.repeat(w))
    const state=!player?'Đã chọn':paused?'Tạm dừng':ready?'Đang phát':'Đang tải'
-   put('1;32',selected?state+'  ·  '+selected.title:'Bấm hoặc Enter để nghe   ·   a thêm vào hàng đợi')
+   put('1;32',selected?state+(auto?'  ·  Tự phát':'')+'  ·  '+selected.title:'Bấm hoặc Enter để nghe   ·   a thêm vào hàng đợi')
    if(selected){
      const url=link(selected.id)
      rows.push('\x1b]8;;'+url+'\x1b\\'+paint('4;36',clip(url,w))+'\x1b]8;;\x1b\\')
@@ -259,7 +305,7 @@ function youtube(redraw,lookup=search,start=(id,onState,permission)=>require('./
      hits.push({row:h+1,start:col,end:col+width(label),action:label[0]})
      col+=width(label)+2
    }
-   return {rows:rows.slice(0,h),status:clip(draft?'Enter Tìm   Esc Hủy   Ctrl+U Xóa':status||(player?'Space Tạm dừng/tiếp tục   s Dừng   n/p Đổi bài   c Sao chép link':'↑↓ Chọn dòng   Enter Phát   Tab Đổi danh sách'),w),
+   return {rows:rows.slice(0,h),status:clip(draft?'Enter Tìm   Esc Hủy   Ctrl+U Xóa':status||(player?'Space Tạm dừng/tiếp tục   s Dừng   n/p Đổi bài   c Sao chép link   t Tự phát':'↑↓ Chọn dòng   Enter Phát   Tab Đổi danh sách'),w),
      help:clip(shortcuts.join('  ')+'  / Tìm  ←→ Chủ đề  a Thêm  d Xóa  Tab Hàng đợi  Esc Về',w)}
  }
  function click(row,col=0){
@@ -269,6 +315,6 @@ function youtube(redraw,lookup=search,start=(id,onState,permission)=>require('./
    if(typeof action==='number'){index=action-1;return key('\r')}
    return key(action)
  }
- return {open,draw,key,click,get editing(){return !!draft},get selected(){return selected},stop(){controller?.abort();return stopAudio()}}
+ return {open,draw,key,click,get editing(){return !!draft},get selected(){return selected},stop(){controller?.abort();extra?.abort();return stopAudio()}}
 }
 module.exports={youtube,parseResults,search}

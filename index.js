@@ -24,9 +24,12 @@ let onYoutube=false,youtubeTabs=[],youtubeLeft=0,youtubeWidth=0
 const {play,profileHint}=require('./src/feed/player')
 let youtubeWindow,profileWarning=''
 const readerWindow=()=>sessions.get(command)?.target[0]||''
+const {FOLDER,readJSON,writeJSON}=require('./src/store')
+const youtubeFile=require('node:path').join(FOLDER,'youtube.json')
 const videos=require('./src/feed/youtube').youtube(()=>{if(onYoutube)render()},undefined,
  (id,onState,permission)=>play(id,onState,youtubeWindow||readerWindow(),call,permission),
- signal=>require('./src/feed/youtube-home').home(signal,youtubeWindow||readerWindow()))
+ signal=>require('./src/feed/youtube-home').home(signal,youtubeWindow||readerWindow()),
+ {load:()=>readJSON(youtubeFile),save:data=>writeJSON(youtubeFile,data)})
 const {arcade}=require('./src/games/arcade')
 const easel=require('./src/games/art').easel(render,!!process.env.TMUX)
 const {pack}=require('./src/games/board')
